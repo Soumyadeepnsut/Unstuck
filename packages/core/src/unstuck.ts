@@ -15,6 +15,14 @@ export function createUnstuck(opts: Options = {}): Unstuck {
   if (opts.onChange) fns.add(opts.onChange)
   const eng = createEngine(th, now())
   const fx = effects(root)
+  const tap = opts.tap
+  if (tap) {
+    const push = eng.push
+    eng.push = (e) => {
+      push(e)
+      tap(e)
+    }
+  }
   let rec: Recorder | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let ov: ReturnType<typeof overlay> | undefined

@@ -1,5 +1,6 @@
 /** Public types for Unstuck. */
 import type { Thresholds } from './config'
+import type { Ev } from './events'
 
 export type State = 'blocked' | 'searching' | 'hesitating' | 'agitated' | 'idle'
 
@@ -59,6 +60,8 @@ export type Options = {
   debug?: boolean
   /** record performance.measure('unstuck:tick') for each tick (budget checks); implied by debug */
   timing?: boolean
+  /** receives every compact event (used by unstuck/lab to stream study data) */
+  tap?: (e: Ev) => void
 }
 
 export type MarkData = Record<string, string | number | boolean>

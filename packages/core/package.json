@@ -22,6 +22,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./lab": {
+      "import": {
+        "types": "./dist/lab.d.ts",
+        "default": "./dist/lab.js"
+      },
+      "require": {
+        "types": "./dist/lab.d.cts",
+        "default": "./dist/lab.cjs"
+      }
+    },
     "./unstuck.min.js": "./dist/unstuck.min.js"
   },
   "files": [
