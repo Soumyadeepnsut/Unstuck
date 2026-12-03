@@ -163,6 +163,16 @@ describe('hesitating', () => {
     expect(s.reading.reasons[0]).toMatchObject({ signal: 'no_progress' })
   })
 
+  it('scrolling or opening a section restarts the no-progress timer', () => {
+    const s = sim({}, { prim: [pay], inView: true })
+    s.ev({ k: 'sc', id: 'w', y: 0 }).wait(5000, true)
+    s.ev({ k: 'sc', id: 'w', y: 300 }).wait(5000, true)
+    s.ev({ k: 'open', id: 'policies' }).wait(5000, true)
+    expect(s.reading.state).toBeNull()
+    s.wait(3500, true)
+    expect(s.reading.state).toBe('hesitating')
+  })
+
   it('progress resets the no-progress timer', () => {
     const s = sim({}, { prim: [pay], inView: true })
     s.wait(6000, true).ev({ k: 'prog' }).wait(6000, true)

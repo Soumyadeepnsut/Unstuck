@@ -263,6 +263,7 @@ export function createEngine(th: Thresholds, start = 0) {
         }
         const dy = e.y! - s.y
         if (Math.abs(dy) < 2) break
+        lastProg = t // reading/scrolling is engagement: restarts the no-progress timer
         const d = Math.sign(dy)
         travel.push({ t, v: Math.abs(dy) })
         if (s.d && d !== s.d) revs.push({ t })
@@ -304,6 +305,7 @@ export function createEngine(th: Thresholds, start = 0) {
         lastProg = t
         break
       case 'open': {
+        lastProg = t // opening a section is engagement: restarts the no-progress timer
         visit('o:' + e.id, t)
         opens.push({ t, id: e.id, u: false })
         since(opens, t - th.sectionsWindowMs)

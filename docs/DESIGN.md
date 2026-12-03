@@ -98,7 +98,7 @@ from the project brief; "chosen" = an initial design choice to be tuned with stu
 | searching | `sections_unused` | ≥ 3 distinct sections opened within 30 s with no press inside them | brief; 30 s window chosen |
 | searching | `zoom` | ≥ 2 pinch-zoom (visualViewport scale) changes within 20 s | brief |
 | hesitating | `dwell_near_primary` | fine pointer moved to within 60 px of a `[data-unstuck-primary]` control and stays ≥ 2.5 s without pressing or typing | brief; see note 1 |
-| hesitating | `no_progress` | ≥ 8 s with a primary control in the viewport, some input in the last 15 s, and no `step()`/`progress()` | brief; see note 2 |
+| hesitating | `no_progress` | ≥ 8 s with a primary control in the viewport, some input in the last 15 s, and no `step()`/`progress()`, scroll or section opening | brief; see note 2 |
 | hesitating | `option_toggling` | ≥ 3 switches between the same two options of a group within 15 s | brief |
 | agitated | `rage_presses` | ≥ 3 presses within 1 s inside a 30 px radius | brief |
 | agitated | `pointer_shake` | ≥ 6 horizontal direction flips within 1 s, each segment faster than the personal 75th percentile (fine pointers) | brief; see note 3 |
@@ -115,6 +115,8 @@ Notes:
    this, a mouse left resting on a sticky "Continue" button after pressing it (or while the
    person types) would read as hesitating on the next step's primary button.
 2. **"Input present"** is read as "some input in the last 15 s" (owner-approved interpretation).
+   Scrolling (≥ 2 px) and opening a section restart the 8 s timer: reading is engagement, not
+   hesitation (owner-approved after a calm bot reading the policies for > 8 s raised false alerts).
 3. **Shake speed.** Before 20 s of session time, or before there are speed samples, the minimum
    segment speed is 0.6 px/ms (chosen). After that it is max(0.3 px/ms floor (chosen), personal
    75th percentile of pointer speed). Direction changes need |dx| ≥ 3 px.
