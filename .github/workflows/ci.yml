@@ -44,8 +44,19 @@ jobs:
       - run: npm run size
 
   e2e:
-    name: Playwright (desktop + mobile emulation)
+    name: Playwright ${{ matrix.suite }} (desktop + mobile emulation)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # state bots, smoke, tick budget
+          - suite: fast
+            args: --grep-invert @slow
+          # 3-minute calm bots and the 10-minute memory check
+          - suite: slow
+            args: --grep @slow --workers=3
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,12 +66,17 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run e2e
-      - if: failure()
+      - run: npm run e2e -- ${{ matrix.args }}
+      - name: Bot results
+        if: always()
+        run: cat e2e/test-results/bots/*.json 2>/dev/null || echo "no bot results"
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
-          path: e2e/playwright-report
+          name: bot-results-${{ matrix.suite }}
+          path: |
+            e2e/test-results/bots
+            e2e/playwright-report
           retention-days: 7
 
   python:
