@@ -1,4 +1,5 @@
-/** Public types for Unstuck. Behaviour is implemented from Phase 1 onwards. */
+/** Public types for Unstuck. */
+import type { Thresholds } from './config'
 
 export type State = 'blocked' | 'searching' | 'hesitating' | 'agitated' | 'idle'
 
@@ -43,9 +44,6 @@ export type Reading = {
   since: number
   source: 'rules' | 'model' | 'both'
 }
-
-/** All starting thresholds are configurable; defaults are documented in docs/DESIGN.md. */
-export type Thresholds = Record<string, number>
 
 export type Mode = 'live' | 'lab' | 'aggregate'
 
