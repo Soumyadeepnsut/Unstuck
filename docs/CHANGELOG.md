@@ -9,3 +9,17 @@
 - CI: lint, typecheck, unit tests, build, size budget, Playwright, pytest, and a guard that fails if
   `data/`, `*.jsonl` or `.env` is tracked.
 - Docs: CLAUDE.md, ETHICS, PRIVACY, DESIGN skeleton, README stub. MIT license.
+
+## Phase 1 — Rule-based detector and demo (2026-12-03)
+
+- `packages/core`: recorder (passive capture listeners, per-frame sampling, dead-press watch,
+  disabled detection, layout cache), DOM-free engine (16 signals, exponential decay, hysteresis,
+  600 ms hold, idle override, personal pace), side effects (`data-unstuck-state`, `--unstuck`,
+  `data-unstuck-show` / `-for` / `-linger`), debug overlay with 20 s sparklines, `createUnstuck`
+  API and `data-auto` script-tag start.
+- Dwell is movement-driven (a resting pointer after a press or during typing does not count).
+- `apps/demo`: "Basket" checkout (cart → address → payment) with four planted frictions and
+  variant A (static) / B (adaptive) interventions in reserved space or anchored overlays.
+- `e2e`: one bot per state on desktop and mobile emulation, two 3-minute calm bots, tick-budget
+  check under 4× CPU throttling, 10-minute memory check.
+- CI runs fast and slow Playwright suites; Pages workflow builds the demo (deploys once enabled).

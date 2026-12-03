@@ -1,40 +1,174 @@
 # Design
 
-> Skeleton — filled in from Phase 1 onwards.
-
 ## 1. Goals and non-goals
+
+**Goals.** Notice, in the moment, that a person is stuck in a web flow; name the state and the
+reason in plain language; let the page offer small, reversible help. Zero runtime dependencies,
+framework-free, private by construction, cheap enough to run on every tick on low-end phones.
+
+**Non-goals.** Identifying or scoring people, inferring emotions as facts about a person, long-term
+profiles, session replay. See `docs/ETHICS.md` and `docs/PRIVACY.md`.
 
 ## 2. Architecture
 
-- Recorder (DOM listeners → compact events, ring buffer)
-- Engine (signals → rule scores → state machine)
-- Model evaluator (optional, blended with rules)
-- Reader API and side effects (`data-unstuck-state`, `--unstuck`, `data-unstuck-show`)
-- Debug overlay
+```
+DOM events ──► Recorder ──► compact events ──► Engine ─────────────► Reading
+ (passive,      (recorder.ts)   (events.ts)     (engine.ts)            │
+  capture)       · sampling       · 30 s ring    · signal detectors    ├─► side effects (effects.ts)
+                 · dead-press     buffer          · decay + state       │    data-unstuck-state, --unstuck,
+                   watch                            machine             │    data-unstuck-show/for/linger
+                 · layout cache ─────── Ctx ──►  · personal pace       ├─► onChange / on('change')
+                                                                        └─► debug overlay (overlay.ts)
+```
+
+- **Recorder** (DOM, `recorder.ts`): passive capture-phase listeners on `document`/`window`/
+  `visualViewport`. Turns activity into compact events. Owns the dead-press watch and the layout
+  cache of primary-control rects (measured on tick, resize and scroll, never in `pointermove`).
+- **Engine** (DOM-free, `engine.ts`): incremental detectors fed by `push(event)`, and `tick(now,
+  ctx)` which refreshes ongoing conditions, decays strengths and runs the state machine. Being
+  DOM-free, it is unit-tested with synthetic event streams and will be reused by `ml/extract`.
+- **API** (`unstuck.ts`): `createUnstuck(options)` wires recorder, engine, effects and overlay
+  together and ticks every `tickMs` (default 250 ms).
 
 ## 3. Event schema
 
+Events are plain objects `{ t, k, ... }` with `t` in ms (`performance.now()` clock).
+
+| `k` | Meaning | Fields |
+|---|---|---|
+| `mv` | pointer move, sampled at most once per animation frame | `x`, `y`, `pt` |
+| `dn` | press (pointerdown, or keyboard activation of a control) | `x`, `y`, `id`, `pt`, `f` (1 interactive, 2 disabled, 4 primary), `sec` |
+| `dis` | press on a disabled / aria-disabled control | `id` (of the disabled control) |
+| `dead` | press on an interactive element with no response within 1 s | `id` |
+| `empty` | press on a non-interactive element whose cursor is not `pointer` | `id` |
+| `opt` | an option chosen (radio, `role=radio/option/tab`, or its label) | `id`, `g` (group) |
+| `sc` | scroll of the window (`id: 'w'`) or a container, sampled per frame | `x`, `y`, `id` |
+| `key` | key category only: `char`, `backspace`, `delete`, `enter`, `tab`, `nav` | `c`, `id` (focused field) |
+| `fo` | focus change | `id` |
+| `inv` | field rejected (`v: 1`: `invalid` event or `aria-invalid="true"`) or cleared (`v: 0`) | `id`, `v` |
+| `open` | section opened (`<details>` toggle or `aria-expanded="true"`) | `id` |
+| `vis` | visibility change | `v` (1 visible) |
+| `out` / `in` | fine pointer left / re-entered the window | — |
+| `rs` | viewport resize | `w`, `h` |
+| `zm` | visualViewport scale change (pinch zoom) | `v` (scale) |
+| `step` / `prog` | app-reported step / progress | `n` |
+| `mark` | app-reported lab label | `n`, `d` |
+
+`pt` is `f` (mouse, pen) or `c` (touch). `id` is `data-unstuck-id` if present, else a 32-bit
+FNV-1a hash (base 36) of tag + role + sibling index for up to 12 ancestors. Auto-repeat keydowns are
+dropped. Nothing inside `[data-unstuck-ignore]` is recorded.
+
+The ring buffer keeps the last 30 s (at most 8192 events; pruning is amortised O(1)).
+
+### Dead-press detection
+
+After a press on an interactive element (not a form field, label, option or summary, which have
+native feedback), the recorder watches for 1000 ms. Any of these counts as a response:
+
+- a DOM mutation inside the element or its nearest section (`[data-unstuck-section]`, `section`,
+  `form`, `dialog`, `main`), or anywhere inside a live region (`aria-live`, `role=alert|status`);
+- focus moving to an element outside the pressed one;
+- `step()` or `progress()` being called;
+- a scroll not preceded by user scroll intent (wheel, touchmove, navigation keys) within 300 ms;
+- `hashchange`, `popstate` or `pagehide`.
+
+Mutations made by Unstuck itself (`data-unstuck-*` attributes, `hidden` on `[data-unstuck-show]`,
+anything in `[data-unstuck-ignore]`) are not responses. Apps should apply interventions through
+`data-unstuck-*` attributes so that help is not mistaken for a response.
+
+### Disabled detection
+
+Walk up from the event target for `:disabled` or `[aria-disabled="true"]`; if none, check
+`document.elementFromPoint(x, y)` and its ancestors, for browsers that retarget events away from
+disabled controls. Browsers that dispatch no pointer events at all for disabled controls cannot be
+covered by a passive recorder.
+
 ## 4. Signals and thresholds
 
-| State | Signal | Default threshold | Notes |
+Thresholds are in `packages/core/src/config.ts` and overridable via `thresholds`. "Brief" = taken
+from the project brief; "chosen" = an initial design choice to be tuned with study data (Phase 3).
+
+| State | Signal | Rule (default) | Source |
 |---|---|---|---|
+| blocked | `disabled_press` | ≥ 2 presses on disabled controls within 4 s | brief |
+| blocked | `dead_press` | ≥ 2 dead presses on the same target within 4 s | brief |
+| blocked | `field_rejected` | same field rejected ≥ 2 times within 60 s (repeats within 500 ms merged) | brief; merge window chosen |
+| searching | `scroll_reversals` | ≥ 4 direction reversals within 6 s with ≥ 300 px travel (moves < 2 px ignored) | brief |
+| searching | `revisits` | the same step or section revisited ≥ 3 times within 30 s (first visit not counted) | brief |
+| searching | `sections_unused` | ≥ 3 distinct sections opened within 30 s with no press inside them | brief; 30 s window chosen |
+| searching | `zoom` | ≥ 2 pinch-zoom (visualViewport scale) changes within 20 s | brief |
+| hesitating | `dwell_near_primary` | fine pointer moved to within 60 px of a `[data-unstuck-primary]` control and stays ≥ 2.5 s without pressing or typing | brief; see note 1 |
+| hesitating | `no_progress` | ≥ 8 s with a primary control in the viewport, some input in the last 15 s, and no `step()`/`progress()` | brief; see note 2 |
+| hesitating | `option_toggling` | ≥ 3 switches between the same two options of a group within 15 s | brief |
+| agitated | `rage_presses` | ≥ 3 presses within 1 s inside a 30 px radius | brief |
+| agitated | `pointer_shake` | ≥ 6 horizontal direction flips within 1 s, each segment faster than the personal 75th percentile (fine pointers) | brief; see note 3 |
+| agitated | `backspace_burst` | two bursts of ≥ 5 backspaces within 2 s, within 10 s | brief |
+| idle | `tab_hidden` | document hidden | brief |
+| idle | `pointer_left` | fine pointer outside the window ≥ 1.5 s with no other input | brief |
+| idle | `no_input` | no input of any kind ≥ 15 s | brief |
+| — | `empty_press` | press on a non-interactive element (recorded as a feature, not mapped to a state) | brief |
+
+Notes:
+
+1. **Dwell is movement-driven.** Dwell timing starts when the pointer *moves* into the zone. A
+   press or a keystroke resets it, and it does not restart until the pointer moves again. Without
+   this, a mouse left resting on a sticky "Continue" button after pressing it (or while the
+   person types) would read as hesitating on the next step's primary button.
+2. **"Input present"** is read as "some input in the last 15 s" (owner-approved interpretation).
+3. **Shake speed.** Before 20 s of session time, or before there are speed samples, the minimum
+   segment speed is 0.6 px/ms (chosen). After that it is max(0.3 px/ms floor (chosen), personal
+   75th percentile of pointer speed). Direction changes need |dx| ≥ 3 px.
 
 ## 5. State machine
 
-Decay, hysteresis, minimum hold time, idle handling, personal pace.
+- Each signal has a trigger time. Event signals trigger when their pattern completes; ongoing
+  conditions (dwell, no progress, idle) re-trigger on every tick while they hold.
+- Strength = 0.5^((now − trigger) / 1500 ms). Strengths below 0.01 are dropped.
+- State score = max strength of its signals.
+- **Idle overrides**: idle enters at ≥ 0.5 and holds while ≥ 0.3. While idle, other states are not
+  reported. Any input clears `no_input`/`pointer_left` at once, and visibility clears
+  `tab_hidden`, so idle ends on the first input. On leaving idle, the dwell and no-progress timers
+  restart.
+- **Hysteresis**: a non-idle state enters at score ≥ 0.5 and stays while ≥ 0.3.
+- **Hold**: a state must have been held ≥ 600 ms before switching to a different, stronger
+  non-idle state. Dropping below 0.3 can end a state at any time.
+- **Reasons**: signals of the current state (or all non-idle signals when calm) with strength
+  ≥ 0.1, strongest first, at most 3. `target` is the first reason's target.
+- **Personal pace**: running samples (last 256) of pointer speed and inter-press interval, memory
+  only, never persisted or sent. Quantiles are recomputed at most once a second, on demand.
+- `on('change')` / `onChange` fire when the state or the leading reason changes.
 
-## 6. Feature list (`extractFeatures`)
+## 6. Side effects and markup API
 
-## 7. Model schemas (`unstuck-gbdt-1`, `unstuck-logreg-1`)
+| Markup | Effect |
+|---|---|
+| `<html data-unstuck-state="blocked">` | current state (removed when calm) |
+| `--unstuck` on `<html>` | current score, two decimals |
+| `data-unstuck-show="blocked searching"` | element is shown (`hidden` removed) while the state is one of these |
+| `data-unstuck-for="pay"` | …and only when a reason targets that id |
+| `data-unstuck-linger="8000"` | …and stays visible this many ms after the state ends |
+| `data-unstuck-primary` | marks a step's main control (dwell / no-progress) |
+| `data-unstuck-id="pay"` | stable identity for an element |
+| `data-unstuck-section` | scope for dead-press responses |
+| `data-unstuck-ignore` | subtree is not observed |
 
-## 8. Budgets
+## 7. Feature list (`extractFeatures`)
+
+`[TBD: defined in Phase 2]`
+
+## 8. Model schemas (`unstuck-gbdt-1`, `unstuck-logreg-1`)
+
+`[TBD: defined in Phase 3]`
+
+## 9. Budgets
 
 | Budget | Target | Measured |
 |---|---|---|
-| Core IIFE size (gzip, no model) | < 8 KB | `[TBD: measured in Phase 1]` |
-| Tick work, 4× CPU throttle | < 1 ms | `[TBD: measured in Phase 1]` |
-| Memory over a 10-minute session | no growth | `[TBD: measured in Phase 1]` |
+| Core IIFE size (gzip, no model) | < 8 KB | 7.43 KB (size-limit, Phase 1) |
+| Tick work, 4× CPU throttle, Chromium (p95) | < 1 ms | `[TBD: measured in Phase 1 CI]` |
+| Memory over a 10-minute session | no growth | `[TBD: measured in Phase 1 CI]` |
 
-## 9. Privacy constraints
+## 10. Privacy constraints
 
-See `docs/PRIVACY.md`.
+See `docs/PRIVACY.md`. Enforced in code by the recorder (only the listed fields are ever built)
+and in tests (`packages/core/test/recorder.test.ts › privacy`).
