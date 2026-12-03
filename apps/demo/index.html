@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Unstuck demo: a checkout that notices when you are stuck and helps."
+    />
+    <title>Basket — Unstuck demo</title>
+  </head>
+  <body data-variant="B">
+    <div class="controls" data-unstuck-ignore>
+      <span class="controls-label">Unstuck demo</span>
+      <div class="seg" role="group" aria-label="Variant">
+        <button type="button" id="v-a" aria-pressed="false">A · static</button>
+        <button type="button" id="v-b" aria-pressed="true">B · adaptive</button>
+      </div>
+      <label class="dbg"><input type="checkbox" id="debug" /> Debug</label>
+      <button type="button" id="restart" class="link">Restart</button>
+    </div>
+
+    <header class="top">
+      <span class="logo" aria-label="Basket">🧺 Basket</span>
+      <ol class="steps" aria-label="Checkout steps">
+        <li data-for="cart">Cart</li>
+        <li data-for="address">Address</li>
+        <li data-for="payment">Payment</li>
+      </ol>
+    </header>
+
+    <main id="main">
+      <!-- Step 1: cart -->
+      <section id="s-cart" data-step="cart">
+        <h1>Your basket</h1>
+        <article class="item">
+          <div class="thumb" id="thumb" aria-hidden="true"></div>
+          <div class="item-body">
+            <h2>Cotton Oxford shirt</h2>
+            <p class="muted">Sky blue · Size M</p>
+            <p class="price">₹1,299</p>
+            <label class="qty"
+              >Qty
+              <select id="qty" data-unstuck-id="qty">
+                <option>1</option>
+                <option>2</option>
+                <option>3</option>
+              </select>
+            </label>
+          </div>
+        </article>
+        <dl class="totals">
+          <div>
+            <dt>Subtotal</dt>
+            <dd data-bind="subtotal">₹1,299</dd>
+          </div>
+          <div>
+            <dt>Delivery</dt>
+            <dd data-bind="delivery">Free</dd>
+          </div>
+          <div class="grand">
+            <dt>Total</dt>
+            <dd data-bind="total">₹1,299</dd>
+          </div>
+        </dl>
+        <p class="muted small">Prices include GST. Delivery options are chosen on the next step.</p>
+      </section>
+
+      <!-- Step 2: address -->
+      <section id="s-address" data-step="address" hidden>
+        <button type="button" class="back link" data-back="cart">← Back to basket</button>
+        <h1>Delivery address</h1>
+        <div class="saved">
+          <button type="button" id="saved" class="secondary" data-unstuck-id="saved">
+            Use saved address
+          </button>
+          <div class="slot slot-inline">
+            <p
+              class="iv hint"
+              data-unstuck-show="blocked agitated"
+              data-unstuck-for="saved"
+              data-unstuck-linger="6000"
+              hidden
+            >
+              Fetching your saved address — this can take a few seconds.
+            </p>
+          </div>
+        </div>
+        <form id="addr" novalidate>
+          <label
+            >Full name <input id="name" name="name" autocomplete="name" data-unstuck-id="name"
+          /></label>
+          <label
+            >Mobile number
+            <input
+              id="phone"
+              name="phone"
+              inputmode="tel"
+              autocomplete="tel"
+              data-unstuck-id="phone"
+          /></label>
+          <label
+            >Flat, house no., street
+            <input id="line1" name="line1" autocomplete="address-line1" data-unstuck-id="line1"
+          /></label>
+          <label
+            >City <input id="city" name="city" autocomplete="address-level2" data-unstuck-id="city"
+          /></label>
+          <label
+            >PIN code
+            <input
+              id="pin"
+              name="pin"
+              inputmode="numeric"
+              autocomplete="postal-code"
+              data-unstuck-id="pin"
+              aria-describedby="pin-msg"
+          /></label>
+          <div class="slot slot-field" id="pin-msg">
+            <p class="error" id="pin-error" role="alert" hidden>Invalid input</p>
+            <p
+              class="iv hint"
+              data-unstuck-show="blocked"
+              data-unstuck-for="pin"
+              data-unstuck-linger="15000"
+              hidden
+            >
+              PIN codes are 6 digits with no spaces, for example 110001.
+            </p>
+          </div>
+          <fieldset class="plans" data-unstuck-id="plan">
+            <legend>Delivery</legend>
+            <label class="plan"
+              ><input type="radio" name="plan" value="std" data-unstuck-id="std" checked />
+              <span><b>Standard</b> · 5–7 days <span class="muted">Free</span></span></label
+            >
+            <label class="plan"
+              ><input type="radio" name="plan" value="exp" data-unstuck-id="exp" />
+              <span><b>Express</b> · 2 days <span class="muted">₹99</span></span></label
+            >
+          </fieldset>
+        </form>
+      </section>
+
+      <!-- Step 3: payment -->
+      <section id="s-payment" data-step="payment" hidden>
+        <button type="button" class="back link" data-back="address">← Back to address</button>
+        <h1>Payment</h1>
+        <fieldset class="methods" data-unstuck-id="method">
+          <legend>Pay with</legend>
+          <label class="plan"
+            ><input type="radio" name="method" value="upi" data-unstuck-id="upi" checked />
+            <span><b>UPI</b> · any UPI app</span></label
+          >
+          <label class="plan"
+            ><input type="radio" name="method" value="card" data-unstuck-id="card" />
+            <span><b>Card</b> · debit or credit</span></label
+          >
+          <label class="plan"
+            ><input type="radio" name="method" value="cod" data-unstuck-id="cod" />
+            <span><b>Cash on delivery</b></span></label
+          >
+        </fieldset>
+        <div class="summary">
+          <h2>Order summary</h2>
+          <dl class="totals">
+            <div>
+              <dt>Cotton Oxford shirt × <span data-bind="qty">1</span></dt>
+              <dd data-bind="subtotal">₹1,299</dd>
+            </div>
+            <div>
+              <dt>Delivery</dt>
+              <dd data-bind="delivery">Free</dd>
+            </div>
+            <div class="grand">
+              <dt>Total</dt>
+              <dd data-bind="total">₹1,299</dd>
+            </div>
+          </dl>
+          <p class="muted small">Delivering to <span data-bind="city">your address</span>.</p>
+        </div>
+        <div class="info">
+          <h2>About your payment</h2>
+          <p>
+            Your payment is processed by a certified payment partner. Basket never sees or stores
+            your card number or UPI PIN.
+          </p>
+          <p>
+            You will receive an SMS and an email confirmation as soon as the order is placed. You
+            can cancel free of charge until the order is shipped.
+          </p>
+          <p>Cash on delivery orders are confirmed by a short call before dispatch.</p>
+        </div>
+        <div class="terms">
+          <label id="terms-label"
+            ><input type="checkbox" id="terms" data-unstuck-id="terms" /> I agree to the terms of
+            sale</label
+          >
+        </div>
+      </section>
+
+      <!-- Done -->
+      <section id="s-done" data-step="done" hidden>
+        <h1>Order placed 🎉</h1>
+        <p>Thanks! Your Cotton Oxford shirt is on its way.</p>
+        <button type="button" id="again" class="secondary" data-unstuck-id="again">
+          Shop again
+        </button>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <details id="policies" data-unstuck-id="policies">
+        <summary>Policies &amp; help</summary>
+        <h3 id="returns">Returns</h3>
+        <p>
+          You can return clothing within <b>7 days</b> of delivery for a full refund. Items must be
+          unworn with tags attached.
+        </p>
+        <h3 id="delivery">Delivery</h3>
+        <p>
+          Standard delivery takes 5–7 days and is free. Express delivery takes 2 days and costs ₹99.
+        </p>
+        <h3 id="help">Help</h3>
+        <p>
+          Stuck? Check that every field is filled in, that the PIN code is 6 digits, and that the
+          terms box at the bottom of the payment page is ticked.
+        </p>
+      </details>
+    </footer>
+
+    <!-- Searching: anchored overlay, placed away from the pointer -->
+    <div class="iv chip" id="chip" data-unstuck-show="searching" data-unstuck-linger="8000" hidden>
+      Looking for returns or delivery info?
+      <a href="#returns" data-open-policies>Returns</a>
+      <a href="#delivery" data-open-policies>Delivery</a>
+    </div>
+
+    <!-- Sticky action bar with a reserved hint slot so nothing shifts under the pointer -->
+    <div class="bar">
+      <div class="slot slot-bar">
+        <p
+          class="iv hint"
+          data-unstuck-show="blocked"
+          data-unstuck-for="pay"
+          data-unstuck-linger="10000"
+          hidden
+        >
+          Tick “I agree to the terms of sale” at the bottom of this page to enable Pay.
+          <a href="#terms-label" data-scroll>Show me</a>
+        </p>
+        <p class="iv hint" data-unstuck-show="agitated" data-unstuck-linger="10000" hidden>
+          Having trouble? <a href="#help" data-open-policies>Get help</a>
+        </p>
+        <p class="iv hint" data-unstuck-show="hesitating" data-unstuck-linger="8000" hidden>
+          <b data-bind="total">₹1,299</b> · arrives by <span data-bind="eta"></span> · 7-day returns
+        </p>
+      </div>
+      <button
+        type="button"
+        id="primary"
+        class="primary"
+        data-unstuck-primary
+        data-unstuck-id="continue"
+      >
+        Continue
+      </button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
