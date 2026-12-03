@@ -34,3 +34,6 @@ Thumbs.db
 
 # local dev databases
 *.db
+
+# synthetic pipeline-check reports are not results
+ml/reports/*synthetic*/

@@ -81,6 +81,8 @@ export type OutRow = {
   window_end: number
   label: string | null
   flag: string
+  /** friction_on time of the window's task (friction tasks only), for latency metrics */
+  obstacle_on: number | null
   rules_state: string | null
   features: Float64Array
 }
@@ -102,6 +104,7 @@ export function windowsFor(s: Session): OutRow[] {
         window_end: Math.round(b),
         label: l.label,
         flag: l.flag ?? '',
+        obstacle_on: task.variant === 'friction' && task.on != null ? Math.round(task.on) : null,
         features: extractFeatures(history, a, b),
       })
     }
@@ -123,6 +126,7 @@ export function toCsv(rows: OutRow[]) {
     'window_end',
     'label',
     'flag',
+    'obstacle_on',
     'rules_state',
     ...FEATURES,
   ]
@@ -136,6 +140,7 @@ export function toCsv(rows: OutRow[]) {
       r.window_end,
       r.label ?? '',
       r.flag,
+      r.obstacle_on ?? '',
       r.rules_state ?? 'none',
       ...Array.from(r.features, (x) => +x.toPrecision(10)),
     ].join(','),

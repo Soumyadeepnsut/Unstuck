@@ -123,7 +123,7 @@ describe('extract + check on a synthetic export', () => {
     expect(blocked).toHaveLength((20000 - 5000 - 5000) / 500 + 1)
     expect(blocked.every((r) => r.window_start >= 5000 && r.window_end <= 20000)).toBe(true)
     const csv = toCsv(out.filter((r) => r.label))
-    expect(csv.split('\n')[0]!.split(',')).toHaveLength(9 + FEATURES.length)
+    expect(csv.split('\n')[0]!.split(',')).toHaveLength(10 + FEATURES.length)
   })
 
   it('reports missing batch sequence numbers and unmatched marks', () => {
