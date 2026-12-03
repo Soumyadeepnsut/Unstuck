@@ -3,7 +3,7 @@ import type { Ev } from '../../../packages/core/src/events'
 import { FEATURES } from '../../../packages/core/src/features'
 import { report } from '../src/check'
 import { sessions } from '../src/export'
-import { toCsv, windowsFor } from '../src/extract'
+import { replayRules, toCsv, windowsFor } from '../src/extract'
 import { labelWindow } from '../src/label'
 
 const PID = 'p-1'
@@ -123,7 +123,7 @@ describe('extract + check on a synthetic export', () => {
     expect(blocked).toHaveLength((20000 - 5000 - 5000) / 500 + 1)
     expect(blocked.every((r) => r.window_start >= 5000 && r.window_end <= 20000)).toBe(true)
     const csv = toCsv(out.filter((r) => r.label))
-    expect(csv.split('\n')[0]!.split(',')).toHaveLength(8 + FEATURES.length)
+    expect(csv.split('\n')[0]!.split(',')).toHaveLength(9 + FEATURES.length)
   })
 
   it('reports missing batch sequence numbers and unmatched marks', () => {
@@ -131,5 +131,19 @@ describe('extract + check on a synthetic export', () => {
     expect(r.missingSeq).toEqual(['1'])
     expect(r.unmatchedMarks).toEqual(['T1:friction_on', 'T1:friction_off'])
     expect(r.results).toBe(1)
+  })
+})
+
+describe('rules-only replay', () => {
+  it('reproduces the live detector state at window ends', () => {
+    const ev: Ev[] = [
+      ...busy(0, 6000),
+      { t: 2000, k: 'dis', id: 'pay' } as Ev,
+      { t: 2300, k: 'dis', id: 'pay' } as Ev,
+    ].sort((a, b) => a.t - b.t)
+    const [before, during, after] = replayRules(ev, [1500, 2600, 6000])
+    expect(before).toBeNull()
+    expect(during).toBe('blocked')
+    expect(after).toBeNull()
   })
 })

@@ -11,6 +11,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { FEATURES, HISTORY_MS, extractFeatures } from '../../../packages/core/src/features'
 import type { Ev } from '../../../packages/core/src/events'
+import { DEFAULTS } from '../../../packages/core/src/config'
+import { createEngine, type Ctx, type Rect } from '../../../packages/core/src/engine'
 import { readExport, sessions, type Session } from './export'
 import { labelWindow } from './label'
 
@@ -31,6 +33,45 @@ function slice(ev: Ev[], from: number, to: number) {
   return ev.slice(lo, end)
 }
 
+/**
+ * Rules-only baseline: replay the stream through the real engine, ticking every 250 ms as the live
+ * detector does, with layout from the recorded `pr` / `rs` events. Returns the state at each time.
+ */
+export function replayRules(ev: Ev[], at: number[]): (string | null)[] {
+  if (!ev.length) return at.map(() => null)
+  const eng = createEngine(DEFAULTS, ev[0]!.t)
+  let prim: Rect[] = []
+  let primAt = -Infinity
+  let vh = 800
+  let vw = 400
+  const ctx = (): Ctx => ({
+    prim,
+    inView: prim.some((r) => r.b > 0 && r.t < vh && r.r > 0 && r.l < vw),
+  })
+  const targets = at.map((t, i) => [t, i] as const).sort((a, b) => a[0] - b[0])
+  let i = 0
+  let ti = 0
+  const end = Math.max(ev.at(-1)!.t, targets.at(-1)?.[0] ?? 0)
+  const results: (string | null)[] = new Array(at.length).fill(null)
+  for (let now = ev[0]!.t; now <= end + 250; now += 250) {
+    while (i < ev.length && ev[i]!.t <= now) {
+      const e = ev[i++]!
+      if (e.k === 'pr') {
+        if (e.t !== primAt) prim = []
+        primAt = e.t
+        if (e.id) prim.push({ id: e.id, l: e.x!, t: e.y!, r: e.x! + e.w!, b: e.y! + e.h! })
+      } else if (e.k === 'rs') {
+        vw = e.w!
+        vh = e.h!
+      }
+      if (e.k !== 'mark') eng.push(e)
+    }
+    const state = eng.tick(now, ctx()).reading.state
+    while (ti < targets.length && targets[ti]![0] <= now) results[targets[ti++]![1]] = state
+  }
+  return results
+}
+
 export type OutRow = {
   participant_id: string
   task_id: string
@@ -40,11 +81,12 @@ export type OutRow = {
   window_end: number
   label: string | null
   flag: string
+  rules_state: string | null
   features: Float64Array
 }
 
 export function windowsFor(s: Session): OutRow[] {
-  const out: OutRow[] = []
+  const out: Omit<OutRow, 'rules_state'>[] = []
   const ev = s.events.filter((e) => e.k !== 'mark') // labels are not model input
   for (const task of s.tasks) {
     for (let a = task.start; a + WINDOW_MS <= task.end; a += STEP_MS) {
@@ -64,7 +106,11 @@ export function windowsFor(s: Session): OutRow[] {
       })
     }
   }
-  return out
+  const rules = replayRules(
+    s.events,
+    out.map((r) => r.window_end),
+  )
+  return out.map((r, i) => ({ ...r, rules_state: rules[i] ?? null }))
 }
 
 export function toCsv(rows: OutRow[]) {
@@ -77,6 +123,7 @@ export function toCsv(rows: OutRow[]) {
     'window_end',
     'label',
     'flag',
+    'rules_state',
     ...FEATURES,
   ]
   const lines = rows.map((r) =>
@@ -89,6 +136,7 @@ export function toCsv(rows: OutRow[]) {
       r.window_end,
       r.label ?? '',
       r.flag,
+      r.rules_state ?? 'none',
       ...Array.from(r.features, (x) => +x.toPrecision(10)),
     ].join(','),
   )
