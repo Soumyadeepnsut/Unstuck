@@ -41,6 +41,12 @@ test.describe('budgets', () => {
         w.__ctl.push(performance.now() - t0 + sink * 0)
       }, 250)
     })
+    // 2 s warm-up (JIT, first layouts), then discard what was measured so far
+    await activity(page, 2_000)
+    await page.evaluate(() => {
+      performance.clearMeasures('unstuck:tick')
+      ;(window as unknown as { __ctl: number[] }).__ctl.length = 0
+    })
     await activity(page, 10_000)
     const d = await page.evaluate(() =>
       performance.getEntriesByName('unstuck:tick').map((e) => e.duration),
@@ -75,7 +81,10 @@ test.describe('budgets', () => {
     const row = await ticks(page, '&timing=1')
     report(test.info(), row)
     expect(row.ticks).toBeGreaterThan(20)
-    expect(row.p95Ms).toBeLessThan(1)
+    // Budget (owner decision): mean tick work < 1 ms. The p95 is compared against a fixed control
+    // workload timed in the same run, because 4x CPU throttling inflates short spans at random.
+    expect(row.meanMs).toBeLessThan(1)
+    expect(row.p95Ms).toBeLessThanOrEqual(row.control.p95Ms + 1)
   })
 
   test('debug overlay cost (informational)', async ({ page }) => {

@@ -241,8 +241,8 @@ is `max(rule, model)` by default (`blend: 'max' | 'rules' | 'model'`). `source` 
 | Budget | Target | Measured |
 |---|---|---|
 | Core IIFE size (gzip, no model, no overlay) | < 8 KB | 7.24 KB (size-limit, Phase 3) |
-| Tick work, 4× CPU throttle, Chromium (p95) | < 1 ms | `[TBD: measured in Phase 1 CI]` |
-| Memory over a 10-minute session | no growth | `[TBD: measured in Phase 1 CI]` |
+| Tick work, 4× CPU throttle, Chromium | mean < 1 ms after a 2 s warm-up; p95 ≤ control-loop p95 + 1 ms (same run) | reported per CI run (`[bot]` lines); previous runs: p50 0.4–0.5 ms, p95 1.0–2.0 ms, control p95 0.8–3.0 ms |
+| Memory over a 10-minute session | no growth | +9 KB (CI, Phase 1) |
 
 ## 10. Privacy constraints
 
