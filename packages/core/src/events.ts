@@ -8,7 +8,8 @@ export type KeyCat = 'char' | 'backspace' | 'delete' | 'enter' | 'tab' | 'nav'
  * empty press on non-interactive element · sc scroll · key key category · fo focus ·
  * inv field validity (v: 1 rejected, 0 cleared) · vis visibility (v: 1 visible) ·
  * out/in pointer left/entered window · rs resize · zm zoom (v: scale) · step · prog progress ·
- * mark lab label · open section opened · opt option selected
+ * mark lab label · open section opened · opt option selected ·
+ * pr primary-control rect (x, y, w, h; no id = no primary visible)
  */
 export type Kind =
   | 'mv'
@@ -30,6 +31,7 @@ export type Kind =
   | 'mark'
   | 'open'
   | 'opt'
+  | 'pr'
 
 export type Ev = {
   t: number

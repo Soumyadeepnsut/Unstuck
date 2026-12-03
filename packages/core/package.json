@@ -32,6 +32,16 @@
         "default": "./dist/lab.cjs"
       }
     },
+    "./features": {
+      "import": {
+        "types": "./dist/features.d.ts",
+        "default": "./dist/features.js"
+      },
+      "require": {
+        "types": "./dist/features.d.cts",
+        "default": "./dist/features.cjs"
+      }
+    },
     "./unstuck.min.js": "./dist/unstuck.min.js"
   },
   "files": [

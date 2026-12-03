@@ -30,7 +30,10 @@ async function doTask(page: Page, goal: string) {
       await page.locator(s).fill(v)
     await click('#save')
     if (await page.locator('#err').isVisible()) {
-      await page.locator('#pin').fill('110001')
+      // retype the PIN key by key (produces key-category events, incl. backspaces)
+      await page.locator('#pin').click()
+      for (let i = 0; i < 7; i++) await page.keyboard.press('Backspace')
+      await page.keyboard.type('110001', { delay: 40 })
       await click('#save')
     }
   } else if (goal.startsWith('Find how many')) {

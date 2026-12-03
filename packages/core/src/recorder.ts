@@ -64,6 +64,7 @@ export function record(root: Element, eng: Engine, th: Thresholds) {
 
   // ---- layout cache (measured on tick, resize and scroll; never in pointermove) ----
   const ctx: Ctx = { prim: [], inView: false }
+  let primSig = ''
   const measure = () => {
     const H = win.innerHeight
     const W = win.innerWidth
@@ -78,6 +79,27 @@ export function record(root: Element, eng: Engine, th: Thresholds) {
     })
     ctx.prim = prim
     ctx.inView = inView
+    // primary-control layout changes go into the stream (for the feature extractor)
+    const sig = prim
+      .map((p) =>
+        [p.id, p.l, p.t, p.r, p.b].map((v) => (typeof v === 'number' ? Math.round(v) : v)).join(),
+      )
+      .join(';')
+    if (sig !== primSig) {
+      primSig = sig
+      const t = now()
+      if (!prim.length) push({ t, k: 'pr' })
+      for (const p of prim)
+        push({
+          t,
+          k: 'pr',
+          id: p.id,
+          x: Math.round(p.l),
+          y: Math.round(p.t),
+          w: Math.round(p.r - p.l),
+          h: Math.round(p.b - p.t),
+        })
+    }
   }
   let mraf = 0
   /** measure in the next animation frame (at most once per frame) */
@@ -288,6 +310,7 @@ export function record(root: Element, eng: Engine, th: Thresholds) {
     })
   }
   if (doc.hidden) push({ t: now(), k: 'vis', v: 0 })
+  push({ t: now(), k: 'rs', w: win.innerWidth, h: win.innerHeight })
   measure()
 
   return {

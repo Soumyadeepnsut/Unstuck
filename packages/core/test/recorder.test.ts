@@ -72,7 +72,7 @@ describe('privacy', () => {
     start('<div data-unstuck-ignore><button id="b">x</button><input id="i"></div>')
     pointer($('#b'))
     $('#i').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
-    expect(eng.events()).toHaveLength(0)
+    expect(eng.events().filter((e) => e.k !== 'rs')).toHaveLength(0) // only the initial viewport
   })
 })
 

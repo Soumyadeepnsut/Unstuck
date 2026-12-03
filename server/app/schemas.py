@@ -15,7 +15,7 @@ State = Literal["blocked", "searching", "hesitating", "agitated", "idle"]
 EVENT_KEYS = {"t", "k", "x", "y", "id", "pt", "f", "c", "v", "w", "h", "n", "g", "sec", "d"}
 KINDS = {
     "mv", "dn", "dis", "dead", "empty", "sc", "key", "fo", "inv", "vis", "out", "in", "rs", "zm",
-    "step", "prog", "mark", "open", "opt",
+    "step", "prog", "mark", "open", "opt", "pr",
 }  # fmt: skip
 KEY_CATS = {"char", "backspace", "delete", "enter", "tab", "nav"}
 
