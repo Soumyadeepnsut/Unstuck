@@ -43,3 +43,15 @@
 - Laptop study mode: SQLite at `data/unstuck.db` (WAL) by default, API also under `/api`, built lab
   served at `/` on the same port, `npm run study` (token in `server/.env`), `npm run backup`
   (SQLite online backup), `docs/STUDY_LOCAL.md`. Postgres and `render.yaml` still supported.
+
+## Phase 3 — Learned model (in progress, 2026-12-04)
+
+- `unstuck/model`: evaluator for `unstuck-gbdt-1` / `unstuck-logreg-1` with validation against the
+  core feature list; rule/model blending (`blend`), `source` reporting.
+- The debug overlay moved to `unstuck/debug` (`unstuck.debug.min.js`) so core stays under 8 KB; the
+  demo imports it.
+- `ml/extract`: `rules_state` (engine replay) and `obstacle_on` columns.
+- `ml/train`: LOPO evaluation with inner-fold tuning, logistic regression and LightGBM, rules-only
+  and rage-only baselines, per-state metrics, false alerts per calm minute, latency, pointer-type
+  split, bootstrap CIs, plots, JSON export; tests check Python and JS parity (1e-6).
+- `docs/MODEL_CARD.md` skeleton; results `[TBD]` until study data exists.

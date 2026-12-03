@@ -200,15 +200,47 @@ history the live 30 s ring buffer holds, so training (ml/extract) matches servin
 
 Where the history has no `step`/`progress`, features 21–22 count from the oldest event available.
 
-## 8. Model schemas (`unstuck-gbdt-1`, `unstuck-logreg-1`)
+## 8. Model schemas and loading (`unstuck-gbdt-1`, `unstuck-logreg-1`)
 
-`[TBD: defined in Phase 3]`
+Written by `ml/train/unstuck_train/export.py`, read by `unstuck/model` (`packages/core/src/model.ts`).
+
+```jsonc
+// gradient-boosted trees
+{ "schema": "unstuck-gbdt-1", "version": "...", "features": [/* exactly docs §7, in order */],
+  "classes": ["agitated", "blocked", ...], "base": [/* one per class */],
+  "trees": [{ "class": 0, "f": [], "t": [], "l": [], "r": [], "v": [] }] }
+// node i: leaf when f[i] < 0 (value v[i]); otherwise go to l[i] if x[f[i]] <= t[i], else r[i]
+// logistic regression
+{ "schema": "unstuck-logreg-1", "features": [...], "classes": [...],
+  "mean": [...], "scale": [...], "weights": [[...]], "bias": [...] }
+```
+
+Each class's raw score is `base[k]` plus the leaf values of that class's trees (or
+`w_k · ((x − mean) / scale) + b_k`). Probabilities are the softmax. The `features` array must match
+the core's list exactly, or the model is refused.
+
+**Packaging.** Model support and the debug overlay live in separate entries, so the core
+script-tag bundle stays under 8 KB:
+
+| Build | Contents |
+|---|---|
+| `unstuck` / `unstuck.min.js` | rules, recorder, effects |
+| `unstuck/model` / `unstuck.model.min.js` | + feature extraction and model evaluator |
+| `unstuck/debug` / `unstuck.debug.min.js` | + debug overlay (and model support) |
+
+Importing an entry registers it with `createUnstuck`, so `{ model: json, debug: true }` works
+unchanged. With the core-only build, either option logs one console warning and the detector runs
+rules only.
+
+**Blending.** Each tick, the model scores the last 5 s (with 30 s of history). Each state's score
+is `max(rule, model)` by default (`blend: 'max' | 'rules' | 'model'`). `source` on the reading is
+`rules`, `model` or `both` (both ≥ 0.5).
 
 ## 9. Budgets
 
 | Budget | Target | Measured |
 |---|---|---|
-| Core IIFE size (gzip, no model) | < 8 KB | 7.43 KB (size-limit, Phase 1) |
+| Core IIFE size (gzip, no model, no overlay) | < 8 KB | 7.24 KB (size-limit, Phase 3) |
 | Tick work, 4× CPU throttle, Chromium (p95) | < 1 ms | `[TBD: measured in Phase 1 CI]` |
 | Memory over a 10-minute session | no growth | `[TBD: measured in Phase 1 CI]` |
 
