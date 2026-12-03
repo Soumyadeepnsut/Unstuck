@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,22 @@ from .db import (
 )
 from .limits import BodyMiddleware, TokenBucket
 from .schemas import EventsIn, IncrementIn, LabelIn, ParticipantIn, ResultIn, SummaryRow
+
+# Counterbalancing: each pattern lists the tasks shown in their friction version; the rest are
+# clean. Patterns come in complementary pairs, and participants are assigned in rotation, so after
+# every 4 participants each task has appeared exactly twice in each version.
+TASKS = ["T1", "T2", "T3", "T4", "T5", "T6"]
+PATTERNS = [
+    {"T1", "T3", "T5"},
+    {"T2", "T4", "T6"},
+    {"T1", "T4", "T6"},
+    {"T2", "T3", "T5"},
+]
+
+
+def versions_for(index: int) -> dict[str, str]:
+    friction = PATTERNS[index % len(PATTERNS)]
+    return {t: "friction" if t in friction else "clean" for t in TASKS}
 
 
 def create_app(settings: Settings | None = None, create_tables: bool = False) -> FastAPI:
@@ -90,9 +106,16 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
     async def create_participant(request: Request, session: Session = Depends(db)):
         data = await body(request, ParticipantIn)
         p = Participant(**data.model_dump())
+        if "versions" not in p.assignment:
+            n = session.scalar(select(func.count()).select_from(Participant)) or 0
+            p.assignment = {
+                **p.assignment,
+                "pattern": n % len(PATTERNS),
+                "versions": versions_for(n),
+            }
         session.add(p)
         session.commit()
-        return {"id": str(p.id)}
+        return {"id": str(p.id), "assignment": p.assignment}
 
     @app.post("/lab/events", status_code=201, dependencies=[limit("lab")])
     async def add_events(request: Request, session: Session = Depends(db)):

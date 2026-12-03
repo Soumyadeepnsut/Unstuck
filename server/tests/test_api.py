@@ -192,3 +192,18 @@ def test_cors_allowlist(client: TestClient) -> None:
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
     )
     assert "access-control-allow-origin" not in bad.headers
+
+
+def test_counterbalancing_is_exact_every_four(client: TestClient) -> None:
+    counts: dict[str, dict[str, int]] = {}
+    for _ in range(8):
+        r = client.post(
+            "/lab/participants",
+            json={"device_class": "desktop", "pointer_type": "fine", "viewport_w": 1280,
+                  "viewport_h": 720, "assignment": {"order": ["T6", "T1"]}},
+        )  # fmt: skip
+        a = r.json()["assignment"]
+        assert a["order"] == ["T6", "T1"]  # client order kept
+        for t, v in a["versions"].items():
+            counts.setdefault(t, {"friction": 0, "clean": 0})[v] += 1
+    assert all(c == {"friction": 4, "clean": 4} for c in counts.values())
