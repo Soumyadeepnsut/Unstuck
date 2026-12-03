@@ -2,6 +2,12 @@
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+# Laptop study mode: SQLite at <repo>/data/unstuck.db (gitignored). Set DATABASE_URL for Postgres.
+DEFAULT_DB = "sqlite:///" + (REPO / "data" / "unstuck.db").as_posix()
+DEFAULT_LAB = REPO / "apps" / "lab" / "dist"
 
 
 def _csv(v: str) -> list[str]:
@@ -10,9 +16,7 @@ def _csv(v: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
-    database_url: str = field(
-        default_factory=lambda: os.environ.get("DATABASE_URL", "sqlite:///./unstuck-dev.db")
-    )
+    database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL") or DEFAULT_DB)
     admin_token: str = field(default_factory=lambda: os.environ.get("ADMIN_TOKEN", ""))
     cors_origins: list[str] = field(
         default_factory=lambda: _csv(os.environ.get("CORS_ORIGINS", "http://localhost:5173"))
@@ -24,6 +28,8 @@ class Settings:
     # requests per second per process, per route group
     rate_per_s: float = field(default_factory=lambda: float(os.environ.get("RATE_PER_S", "50")))
     rate_burst: int = field(default_factory=lambda: int(os.environ.get("RATE_BURST", "200")))
+    # built lab site served at / when the directory exists (same origin as /api: no CORS needed)
+    lab_dist: str = field(default_factory=lambda: os.environ.get("LAB_DIST", str(DEFAULT_LAB)))
 
 
 def normalise_db_url(url: str) -> str:

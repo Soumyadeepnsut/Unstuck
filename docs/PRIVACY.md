@@ -46,5 +46,10 @@ only and is never persisted or sent.
 
 ## Hosting
 
+Default (current) mode: the study runs on the owner's laptop with SQLite and a Cloudflare quick
+tunnel; see `docs/STUDY_LOCAL.md`, including what the tunnel provider can see.
+
+Alternative hosted mode (supported, currently unused):
+
 The backend runs on Render (free plan) with Postgres on Neon (free plan). `[TBD: data region,
 confirmed in Phase 2]`.

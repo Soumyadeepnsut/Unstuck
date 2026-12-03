@@ -18,12 +18,12 @@ if config.config_file_name is not None:
 # target_metadata = mymodel.Base.metadata
 import os  # noqa: E402
 
-from app.config import normalise_db_url  # noqa: E402
+from app.config import DEFAULT_DB, normalise_db_url  # noqa: E402
 from app.db import Base  # noqa: E402
 
 target_metadata = Base.metadata
 config.set_main_option(
-    "sqlalchemy.url", normalise_db_url(os.environ.get("DATABASE_URL", "sqlite:///./unstuck-dev.db"))
+    "sqlalchemy.url", normalise_db_url(os.environ.get("DATABASE_URL") or DEFAULT_DB)
 )
 
 # other values from the config, defined by the needs of env.py,

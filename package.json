@@ -16,7 +16,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "size-limit",
-    "e2e": "playwright test -c e2e/playwright.config.ts"
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "study": "node scripts/study.mjs",
+    "backup": "node scripts/backup.mjs"
   },
   "engines": {
     "node": ">=20"

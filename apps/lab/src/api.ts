@@ -1,5 +1,8 @@
 /** Thin client for the study backend. Lab events go through unstuck/lab; these are the rest. */
-export const API = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000'
+/** Built site is served by the API itself (same origin, under /api); dev talks to localhost:8000. */
+export const API =
+  (import.meta.env.VITE_API_URL as string | undefined) ??
+  (import.meta.env.PROD ? `${location.origin}/api` : 'http://localhost:8000')
 
 export type Versions = Record<string, 'friction' | 'clean'>
 export type Assignment = { order: string[]; versions: Versions; pattern?: number }

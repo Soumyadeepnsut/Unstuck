@@ -9,10 +9,12 @@ import json
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
+from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -74,6 +76,8 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
 
         return Depends(dep)
 
+    api = APIRouter()
+
     def db() -> Iterator[Session]:
         with Sessions() as session:
             yield session
@@ -96,13 +100,13 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
             raise HTTPException(404, "unknown participant")
         return p
 
-    @app.get("/health")
+    @api.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
     # ---------------- lab ----------------
 
-    @app.post("/lab/participants", status_code=201, dependencies=[limit("lab")])
+    @api.post("/lab/participants", status_code=201, dependencies=[limit("lab")])
     async def create_participant(request: Request, session: Session = Depends(db)):
         data = await body(request, ParticipantIn)
         p = Participant(**data.model_dump())
@@ -117,7 +121,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
         session.commit()
         return {"id": str(p.id), "assignment": p.assignment}
 
-    @app.post("/lab/events", status_code=201, dependencies=[limit("lab")])
+    @api.post("/lab/events", status_code=201, dependencies=[limit("lab")])
     async def add_events(request: Request, session: Session = Depends(db)):
         data = await body(request, EventsIn)
         participant(session, data.participant_id)
@@ -136,7 +140,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
             raise HTTPException(409, "duplicate batch") from None
         return {"stored": len(data.events)}
 
-    @app.post("/lab/labels", status_code=201, dependencies=[limit("lab")])
+    @api.post("/lab/labels", status_code=201, dependencies=[limit("lab")])
     async def add_label(request: Request, session: Session = Depends(db)):
         data = await body(request, LabelIn)
         participant(session, data.participant_id)
@@ -144,7 +148,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
         session.commit()
         return {"ok": True}
 
-    @app.post("/lab/results", status_code=201, dependencies=[limit("lab")])
+    @api.post("/lab/results", status_code=201, dependencies=[limit("lab")])
     async def add_result(request: Request, session: Session = Depends(db)):
         data = await body(request, ResultIn)
         participant(session, data.participant_id)
@@ -152,7 +156,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
         session.commit()
         return {"ok": True}
 
-    @app.delete("/lab/participants/{pid}", status_code=204, dependencies=[limit("lab")])
+    @api.delete("/lab/participants/{pid}", status_code=204, dependencies=[limit("lab")])
     def delete_participant(pid: uuid.UUID, session: Session = Depends(db)) -> Response:
         for t in (EventBatch, Label, TaskResult):
             session.execute(delete(t).where(t.participant_id == pid))
@@ -164,7 +168,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
 
     # ---------------- aggregate ----------------
 
-    @app.post("/agg/increment", status_code=204, dependencies=[limit("agg")])
+    @api.post("/agg/increment", status_code=204, dependencies=[limit("agg")])
     async def increment(request: Request, session: Session = Depends(db)) -> Response:
         data = await body(request, IncrementIn)
         key = dict(data.model_dump(), day=datetime.now(UTC).date())
@@ -181,7 +185,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
             session.commit()
         return Response(status_code=204)
 
-    @app.get("/agg/summary", dependencies=[limit("agg")])
+    @api.get("/agg/summary", dependencies=[limit("agg")])
     def summary(
         site: str = Query(min_length=1, max_length=64),
         from_: date | None = Query(default=None, alias="from"),
@@ -204,7 +208,7 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
         if not token or not hmac.compare_digest(given.encode(), token.encode()):
             raise HTTPException(401, "admin token required")
 
-    @app.get("/admin/export", dependencies=[limit("admin"), Depends(admin)])
+    @api.get("/admin/export", dependencies=[limit("admin"), Depends(admin)])
     def export(session: Session = Depends(db)) -> StreamingResponse:
         def lines() -> Iterator[str]:
             def row(kind: str, obj, fields: list[str]) -> str:
@@ -244,6 +248,12 @@ def create_app(settings: Settings | None = None, create_tables: bool = False) ->
 
         return StreamingResponse(lines(), media_type="application/x-ndjson")
 
+    # API under /api (same-origin study mode) and at the root (hosted mode, render.yaml)
+    app.include_router(api, prefix="/api")
+    app.include_router(api)
+    lab = Path(s.lab_dist)
+    if (lab / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=lab, html=True), name="lab")
     return app
 
 

@@ -40,3 +40,6 @@
   the recorder now records primary-control layout (`pr`) and the initial viewport.
 - `ml/extract`: windowed, labelled feature rows (brief §6) and a data-quality report.
 - CI: lab round-trip job (site → API → export → extract).
+- Laptop study mode: SQLite at `data/unstuck.db` (WAL) by default, API also under `/api`, built lab
+  served at `/` on the same port, `npm run study` (token in `server/.env`), `npm run backup`
+  (SQLite online backup), `docs/STUDY_LOCAL.md`. Postgres and `render.yaml` still supported.

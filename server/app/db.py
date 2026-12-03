@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 from sqlalchemy import (
     JSON,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     create_engine,
+    event,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -94,10 +96,24 @@ class AggCount(Base):
 def make_engine(url: str):
     url = normalise_db_url(url)
     if url.startswith("sqlite"):
-        kw: dict = {"connect_args": {"check_same_thread": False}}
-        if ":memory:" in url or url == "sqlite://":
+        kw: dict = {"connect_args": {"check_same_thread": False, "timeout": 30}}
+        memory = ":memory:" in url or url == "sqlite://"
+        if memory:
             kw["poolclass"] = StaticPool
-        return create_engine(url, **kw)
+        else:
+            Path(url.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
+        engine = create_engine(url, **kw)
+
+        @event.listens_for(engine, "connect")
+        def _pragmas(conn, _record) -> None:  # noqa: ANN001
+            cur = conn.cursor()
+            if not memory:
+                cur.execute("PRAGMA journal_mode=WAL")  # readers never block the writer
+                cur.execute("PRAGMA synchronous=NORMAL")
+            cur.execute("PRAGMA foreign_keys=ON")
+            cur.close()
+
+        return engine
     return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5)
 
 
