@@ -97,3 +97,54 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+
+  lab:
+    name: Lab round-trip (site -> API -> export)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite:///./lab-ci.db
+      ADMIN_TOKEN: ci-token
+      CORS_ORIGINS: http://localhost:5174
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: server/pyproject.toml
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: pip install -e ".[dev]"
+        working-directory: server
+      - name: Migrate and start the API (access log off)
+        working-directory: server
+        run: |
+          alembic upgrade head
+          nohup uvicorn app.main:app --port 8000 --no-access-log > ../api.log 2>&1 &
+      - name: Start the lab site
+        run: nohup npm run dev -w @unstuck/lab > lab.log 2>&1 &
+      - name: Wait for both
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8000/health >/dev/null && curl -sf http://localhost:5174 >/dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: npx playwright test lab.spec.ts --project=desktop-chromium
+        working-directory: e2e
+        env:
+          LAB_URL: http://localhost:5174
+          API_URL: http://localhost:8000
+      - name: Export round-trip through ml/extract
+        run: |
+          mkdir -p data
+          curl -sf -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:8000/admin/export > data/export.jsonl
+          npm run check -w @unstuck/extract -- ../../data/export.jsonl
+          npm run extract -w @unstuck/extract -- ../../data/export.jsonl ../../data/features.csv
+      - if: failure()
+        run: tail -50 api.log lab.log
