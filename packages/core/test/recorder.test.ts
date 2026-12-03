@@ -6,6 +6,7 @@ import { createEngine } from '../src/engine'
 import type { Ev } from '../src/events'
 import { idOf } from '../src/identity'
 import { record, type Recorder } from '../src/recorder'
+import '../src/overlay'
 import { createUnstuck } from '../src/unstuck'
 
 let rec: Recorder | undefined

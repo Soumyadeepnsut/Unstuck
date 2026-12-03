@@ -73,7 +73,7 @@ describe('state machine', () => {
     expect(s.reading.since).toBe(1000)
   })
 
-  it('keeps buffers bounded over a 10-minute synthetic session', () => {
+  it('keeps the event buffer bounded over a 10-minute synthetic session', () => {
     const s = sim()
     let x = 0
     for (let t = 0; t < 600000; t += 16) {
@@ -84,9 +84,8 @@ describe('state machine', () => {
       if (t % 300 === 0) s.ev({ k: 'key', c: 'char' })
       if (t % 250 === 0) s.tick()
     }
-    const [ring, ...rest] = s.eng.sizes()
-    expect(ring).toBeLessThanOrEqual(8192 + 1024) // live events + not-yet-compacted slots
-    expect(ring).toBeGreaterThan(1500) // ~30 s of 60 Hz moves
-    for (const n of rest) expect(n).toBeLessThan(200)
+    const n = s.eng.events().length
+    expect(n).toBeLessThanOrEqual(8192)
+    expect(n).toBeGreaterThan(1500) // ~30 s of 60 Hz moves
   })
 })

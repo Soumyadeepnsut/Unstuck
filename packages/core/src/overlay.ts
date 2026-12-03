@@ -1,26 +1,16 @@
 import type { Scores } from './engine'
+import { setOverlay } from './plugin'
 import { STATES, type Reading } from './types'
 
 const COLORS = ['#e5484d', '#3e8ef7', '#f5a623', '#d6409f', '#8b8d98']
 const MAX_LOG = 500
 
-/** Copy text, falling back to a hidden textarea where the async clipboard API is unavailable. */
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    const ta = document.createElement('textarea')
-    ta.value = text
-    ta.setAttribute('data-unstuck-ignore', '')
-    ta.style.cssText = 'position:fixed;opacity:0'
-    document.body.appendChild(ta)
-    ta.select()
-    const ok = document.execCommand('copy')
-    ta.remove()
-    return ok
-  }
-}
+/** Copy text with the async clipboard API (needs a secure context: https or localhost). */
+const copyText = (text: string) =>
+  navigator.clipboard.writeText(text).then(
+    () => true,
+    () => false,
+  )
 
 /**
  * Debug panel: state, score bar, top reasons, a 20 s sparkline per state, and a "Copy log" button
@@ -98,3 +88,5 @@ export function overlay(tickMs: number, start: number) {
     remove: () => el.remove(),
   }
 }
+
+setOverlay(overlay)

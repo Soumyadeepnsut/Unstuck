@@ -5,7 +5,13 @@
   "license": "MIT",
   "author": "Soumyadeep",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/debug.*",
+    "./dist/model.*",
+    "./src/debug.ts",
+    "./src/model.ts",
+    "./src/overlay.ts"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -42,7 +48,29 @@
         "default": "./dist/features.cjs"
       }
     },
-    "./unstuck.min.js": "./dist/unstuck.min.js"
+    "./model": {
+      "import": {
+        "types": "./dist/model.d.ts",
+        "default": "./dist/model.js"
+      },
+      "require": {
+        "types": "./dist/model.d.cts",
+        "default": "./dist/model.cjs"
+      }
+    },
+    "./debug": {
+      "import": {
+        "types": "./dist/debug.d.ts",
+        "default": "./dist/debug.js"
+      },
+      "require": {
+        "types": "./dist/debug.d.cts",
+        "default": "./dist/debug.cjs"
+      }
+    },
+    "./unstuck.min.js": "./dist/unstuck.min.js",
+    "./unstuck.model.min.js": "./dist/unstuck.model.min.js",
+    "./unstuck.debug.min.js": "./dist/unstuck.debug.min.js"
   },
   "files": [
     "dist"

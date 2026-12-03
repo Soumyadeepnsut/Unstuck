@@ -1,4 +1,5 @@
 import { createUnstuck, type Reading } from 'unstuck'
+import 'unstuck/debug' // debug overlay (the demo has a Debug toggle)
 import './style.css'
 
 type Step = 'cart' | 'address' | 'payment' | 'done'

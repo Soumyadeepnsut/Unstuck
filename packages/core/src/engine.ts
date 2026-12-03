@@ -9,10 +9,11 @@ export type Ctx = { prim: Rect[]; inView: boolean }
 export type Scores = Record<State, number>
 export type Pace = { speedMedian: number; speedP75: number; pressIntervalMedian: number }
 
+type Sig = Exclude<SignalName, 'model'>
 type Trig = { at: number; count?: number; windowMs?: number; target?: string }
 type TP = { t: number; id?: string; x?: number; y?: number; g?: string; v?: number; u?: boolean }
 
-export const SIGNAL_STATE: Record<SignalName, State> = {
+export const SIGNAL_STATE: Record<Exclude<SignalName, 'model'>, State> = {
   disabled_press: 'blocked',
   dead_press: 'blocked',
   field_rejected: 'blocked',
@@ -34,6 +35,7 @@ export const SIGNAL_STATE: Record<SignalName, State> = {
 }
 
 const ACTIVE: State[] = ['blocked', 'searching', 'hesitating', 'agitated']
+const STATE_LIST: State[] = [...ACTIVE, 'idle']
 
 /** Drop entries older than t0 from the front of a time-ordered array. */
 const since = <T extends { t: number }>(a: T[], t0: number): T[] => {
@@ -67,8 +69,8 @@ const sampler = () => {
  */
 export function createEngine(th: Thresholds, start = 0) {
   const ring = createRing()
-  const trig: Partial<Record<SignalName, Trig>> = {}
-  const fire = (s: SignalName, at: number, count?: number, windowMs?: number, target?: string) => {
+  const trig: Partial<Record<Sig, Trig>> = {}
+  const fire = (s: Sig, at: number, count?: number, windowMs?: number, target?: string) => {
     trig[s] = { at, count, windowMs, target }
   }
 
@@ -331,7 +333,16 @@ export function createEngine(th: Thresholds, start = 0) {
     }
   }
 
-  function tick(now: number, c: Ctx): { reading: Reading; scores: Scores } {
+  /**
+   * `model`: class probabilities by state name (from unstuck/model), blended per state with the
+   * rule scores: 'max' (default) takes the larger, 'rules' ignores the model, 'model' uses it alone.
+   */
+  function tick(
+    now: number,
+    c: Ctx,
+    model?: Partial<Record<State, number>>,
+    blend: 'max' | 'rules' | 'model' = 'max',
+  ): { reading: Reading; scores: Scores } {
     ring.prune(now)
     ctx = c
     p75 = speeds.q(0.75)
@@ -355,10 +366,10 @@ export function createEngine(th: Thresholds, start = 0) {
       fire('no_progress', now, undefined, th.noProgressMs, c.prim[0]?.id)
 
     // strengths: exponential decay from the last trigger
-    const str: Partial<Record<SignalName, number>> = {}
+    const str: Partial<Record<Sig, number>> = {}
     const sc: Scores = { blocked: 0, searching: 0, hesitating: 0, agitated: 0, idle: 0 }
     for (const k in trig) {
-      const s = k as SignalName
+      const s = k as Sig
       const v = 0.5 ** ((now - trig[s]!.at) / th.halfLifeMs)
       if (v < 0.01) {
         delete trig[s]
@@ -369,6 +380,13 @@ export function createEngine(th: Thresholds, start = 0) {
       const st = SIGNAL_STATE[s]
       if (v > sc[st]) sc[st] = v
     }
+
+    const rule = { ...sc }
+    if (model && blend !== 'rules')
+      for (const st of STATE_LIST) {
+        const p = model[st] ?? 0
+        sc[st] = blend === 'model' ? p : Math.max(sc[st], p)
+      }
 
     // state machine: idle overrides, hysteresis on enter/exit, minimum hold before switching
     let next = state
@@ -397,7 +415,7 @@ export function createEngine(th: Thresholds, start = 0) {
       enteredAt = now
     }
 
-    const reasons: Reason[] = (Object.keys(str) as SignalName[])
+    const reasons: Reason[] = (Object.keys(str) as Sig[])
       .filter(
         (s) => str[s]! >= 0.1 && (state ? SIGNAL_STATE[s] === state : SIGNAL_STATE[s] !== 'idle'),
       )
@@ -420,6 +438,14 @@ export function createEngine(th: Thresholds, start = 0) {
       source: 'rules',
     }
     if (reasons[0]?.target) reading.target = reasons[0].target
+    if (model && state && blend !== 'rules') {
+      const r = rule[state]
+      const p = model[state] ?? 0
+      reading.source =
+        blend === 'model' || (p > r && r < th.enter) ? 'model' : p >= th.enter ? 'both' : 'rules'
+      if (!reasons.length && reading.source === 'model')
+        reading.reasons = [{ signal: 'model', count: Math.round(p * 100) }]
+    }
     return { reading, scores: sc }
   }
 
@@ -432,23 +458,6 @@ export function createEngine(th: Thresholds, start = 0) {
       speedP75: speeds.q(0.75),
       pressIntervalMedian: gaps.q(0.5),
     }),
-    /** sizes of internal buffers, for memory-bound tests */
-    sizes: () =>
-      [
-        ring.slots(),
-        dis,
-        dead,
-        rej,
-        downs,
-        flips,
-        bs,
-        bursts,
-        revs,
-        travel,
-        zooms,
-        opens,
-        opts,
-      ].map((a) => (typeof a === 'number' ? a : a.length)),
   }
 }
 

@@ -1,9 +1,9 @@
 import { DEFAULTS, type Thresholds } from './config'
 import { effects } from './effects'
 import { createEngine } from './engine'
-import { overlay } from './overlay'
 import { record, type Recorder } from './recorder'
-import type { MarkData, Options, Reading, Unstuck } from './types'
+import { useModel, useOverlay, type Overlay } from './plugin'
+import type { MarkData, Options, Reading, State, Unstuck } from './types'
 
 const now = () => performance.now()
 
@@ -15,6 +15,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
   if (opts.onChange) fns.add(opts.onChange)
   const eng = createEngine(th, now())
   const fx = effects(root)
+  const model = useModel(opts.model)
   const tap = opts.tap
   if (tap) {
     const push = eng.push
@@ -25,7 +26,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
   }
   let rec: Recorder | undefined
   let timer: ReturnType<typeof setInterval> | undefined
-  let ov: ReturnType<typeof overlay> | undefined
+  let ov: Overlay | undefined
   let cur: Reading = { state: null, score: 0, reasons: [], since: 0, source: 'rules' }
 
   const tick = () => {
@@ -34,7 +35,13 @@ export function createUnstuck(opts: Options = {}): Unstuck {
     // layout is read in the next animation frame (where the browser lays out anyway),
     // never synchronously here, so a tick never forces layout
     rec.remeasure()
-    const { reading, scores } = eng.tick(t0, rec.ctx)
+    let probs: Partial<Record<State, number>> | undefined
+    if (model) {
+      const p = model.score(eng.events(), t0)
+      probs = {}
+      model.classes.forEach((c, i) => (probs![c as State] = p[i]!))
+    }
+    const { reading, scores } = eng.tick(t0, rec.ctx, probs, opts.blend)
     fx.apply(reading, t0)
     const changed =
       reading.state !== cur.state || reading.reasons[0]?.signal !== cur.reasons[0]?.signal
@@ -54,7 +61,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
       if (rec) return
       rec = record(root, eng, th)
       timer = setInterval(tick, tickMs)
-      if (opts.debug) ov = overlay(tickMs, now())
+      if (opts.debug) ov = useOverlay(tickMs, now())
       tick()
     },
     stop() {

@@ -2,7 +2,13 @@ import { defineConfig } from 'tsup'
 
 export default defineConfig([
   {
-    entry: { index: 'src/index.ts', lab: 'src/lab.ts', features: 'src/features.ts' },
+    entry: {
+      index: 'src/index.ts',
+      lab: 'src/lab.ts',
+      features: 'src/features.ts',
+      model: 'src/model.ts',
+      debug: 'src/debug.ts',
+    },
     format: ['esm', 'cjs'],
     dts: true,
     clean: true,
@@ -11,6 +17,24 @@ export default defineConfig([
   },
   {
     entry: { 'unstuck.min': 'src/iife.ts' },
+    format: ['iife'],
+    globalName: 'Unstuck',
+    minify: true,
+    target: 'es2020',
+    outExtension: () => ({ js: '.js' }),
+  },
+  {
+    // core + model support: <script src="unstuck.model.min.js" data-auto>
+    entry: { 'unstuck.model.min': 'src/iife-model.ts' },
+    format: ['iife'],
+    globalName: 'Unstuck',
+    minify: true,
+    target: 'es2020',
+    outExtension: () => ({ js: '.js' }),
+  },
+  {
+    // core + overlay + model: <script src="unstuck.debug.min.js" data-auto data-debug>
+    entry: { 'unstuck.debug.min': 'src/iife-debug.ts' },
     format: ['iife'],
     globalName: 'Unstuck',
     minify: true,

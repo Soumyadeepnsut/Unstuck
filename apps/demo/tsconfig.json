@@ -2,7 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["vite/client"],
-    "paths": { "unstuck": ["../../packages/core/src/index.ts"] }
+    "paths": {
+      "unstuck": ["../../packages/core/src/index.ts"],
+      "unstuck/debug": ["../../packages/core/src/debug.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

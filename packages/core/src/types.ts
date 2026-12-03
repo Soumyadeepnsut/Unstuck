@@ -25,6 +25,7 @@ export type SignalName =
   | 'tab_hidden'
   | 'pointer_left'
   | 'no_input'
+  | 'model'
 
 export type Reason = {
   signal: SignalName | (string & {})
@@ -51,7 +52,10 @@ export type Mode = 'live' | 'lab' | 'aggregate'
 export type Options = {
   root?: Element
   mode?: Mode
+  /** parsed model JSON (unstuck-gbdt-1 / unstuck-logreg-1); needs the unstuck/model entry */
   model?: unknown
+  /** how model probabilities combine with rule scores per state (default 'max') */
+  blend?: 'max' | 'rules' | 'model'
   endpoint?: string
   site?: string
   tickMs?: number
