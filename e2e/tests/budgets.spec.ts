@@ -17,6 +17,10 @@ async function activity(page: Page, ms: number) {
   }
 }
 
+// Playwright's trace recorder snapshots the DOM after every action inside the page; its
+// allocations trigger GC pauses that land in our ticks. Measure the library, not the harness.
+test.use({ trace: 'off' })
+
 test.describe('budgets', () => {
   test.skip(({ isMobile }) => isMobile, 'measured on the desktop Chromium profile')
 
@@ -24,12 +28,32 @@ test.describe('budgets', () => {
     await open(page, 'cart', extra)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-    await page.evaluate(() => performance.clearMeasures('unstuck:tick'))
+    await page.evaluate(() => {
+      performance.clearMeasures('unstuck:tick')
+      // Control: a fixed, allocation-free workload timed the same way on the same throttled
+      // page. Its spread shows how much of the measured spread comes from the throttler itself.
+      const w = window as unknown as { __ctl: number[]; __ctlTimer: number }
+      w.__ctl = []
+      let sink = 0
+      w.__ctlTimer = window.setInterval(() => {
+        const t0 = performance.now()
+        for (let i = 0; i < 20_000; i++) sink = (sink + i * 7) % 1013
+        w.__ctl.push(performance.now() - t0 + sink * 0)
+      }, 250)
+    })
     await activity(page, 10_000)
     const d = await page.evaluate(() =>
       performance.getEntriesByName('unstuck:tick').map((e) => e.duration),
     )
+    const ctl = await page.evaluate(() => {
+      const w = window as unknown as { __ctl: number[]; __ctlTimer: number }
+      clearInterval(w.__ctlTimer)
+      return w.__ctl.slice().sort((a, b) => a - b)
+    })
+    const cq = (p: number) => ctl[Math.min(ctl.length - 1, Math.floor(ctl.length * p))]!
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    // in time order, to tell start-up (JIT) spikes from random (GC) ones
+    const series = d.map((x) => +x.toFixed(1))
     d.sort((a, b) => a - b)
     const q = (p: number) => d[Math.min(d.length - 1, Math.floor(d.length * p))]!
     return {
@@ -38,6 +62,12 @@ test.describe('budgets', () => {
       p50Ms: +q(0.5).toFixed(3),
       p95Ms: +q(0.95).toFixed(3),
       maxMs: +d[d.length - 1]!.toFixed(3),
+      series,
+      control: {
+        p50Ms: +cq(0.5).toFixed(3),
+        p95Ms: +cq(0.95).toFixed(3),
+        maxMs: +cq(1).toFixed(3),
+      },
     }
   }
 
