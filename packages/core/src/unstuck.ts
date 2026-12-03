@@ -30,7 +30,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
       reading.state !== cur.state || reading.reasons[0]?.signal !== cur.reasons[0]?.signal
     cur = reading
     if (changed) fns.forEach((f) => f(reading))
-    if (opts.debug) performance.measure?.('unstuck:tick', { start: t0 })
+    if (opts.debug || opts.timing) performance.measure?.('unstuck:tick', { start: t0 })
   }
 
   const app = (k: 'step' | 'prog' | 'mark', n?: string, d?: MarkData) => {

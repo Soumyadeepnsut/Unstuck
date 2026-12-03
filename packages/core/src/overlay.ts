@@ -17,30 +17,40 @@ export function overlay(tickMs: number) {
   const bar = barWrap!.firstChild as HTMLElement
   const g = (canvas as HTMLCanvasElement).getContext('2d')
   const n = Math.max(2, Math.round(20000 / tickMs))
-  const hist: number[][] = STATES.map(() => [])
+
+  const W = 168 // sparkline width; x < 16 holds the state letters
+  const w = W / n
+  let text = ''
+  if (g)
+    STATES.forEach((s, j) => {
+      g.fillStyle = COLORS[j]!
+      g.fillText(s[0]!.toUpperCase(), 2, j * 16 + 12)
+    })
 
   return {
     update(r: Reading, sc: Scores) {
       const i = r.state ? STATES.indexOf(r.state) : -1
-      label!.textContent = `${r.state ?? 'calm'} ${r.score.toFixed(2)} · ${r.source}`
-      bar.style.width = `${Math.round(r.score * 100)}%`
-      bar.style.background = i < 0 ? '#9a9aa2' : COLORS[i]!
-      why!.textContent = r.reasons
+      const head = `${r.state ?? 'calm'} ${r.score.toFixed(2)} · ${r.source}`
+      const t = r.reasons
         .map((x) => x.signal + (x.count ? ` ×${x.count}` : '') + (x.target ? ` @${x.target}` : ''))
         .join('\n')
+      label!.textContent = head
+      if (t !== text) {
+        text = t
+        why!.textContent = t
+      }
+      bar.style.background = i < 0 ? '#9a9aa2' : COLORS[i]!
+      bar.style.width = `${Math.round(r.score * 100)}%`
       if (!g) return
-      g.clearRect(0, 0, 184, 80)
-      const w = 168 / n
+      // scroll the sparklines left by one column and draw only the newest one
+      g.drawImage(g.canvas, 16 + w, 0, W - w, 80, 16, 0, W - w, 80)
+      g.clearRect(16 + W - w, 0, w, 80)
       STATES.forEach((s, j) => {
-        const hs = hist[j]!
-        hs.push(sc[s])
-        if (hs.length > n) hs.shift()
-        const y0 = j * 16
-        g.fillStyle = '#2a2a30'
-        g.fillRect(16, y0 + 15, 168, 1)
+        const v = sc[s]
         g.fillStyle = COLORS[j]!
-        g.fillText(s[0]!.toUpperCase(), 2, y0 + 12)
-        hs.forEach((v, k) => g.fillRect(16 + k * w, y0 + 15 - v * 14, Math.max(1, w), v * 14))
+        if (v > 0.01) g.fillRect(16 + W - w, j * 16 + 15 - v * 14, w, v * 14)
+        g.fillStyle = '#2a2a30'
+        g.fillRect(16 + W - w, j * 16 + 15, w, 1)
       })
     },
     remove: () => el.remove(),

@@ -57,6 +57,8 @@ export type Options = {
   thresholds?: Partial<Thresholds>
   onChange?: (r: Reading) => void
   debug?: boolean
+  /** record performance.measure('unstuck:tick') for each tick (budget checks); implied by debug */
+  timing?: boolean
 }
 
 export type MarkData = Record<string, string | number | boolean>

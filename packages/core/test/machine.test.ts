@@ -85,7 +85,7 @@ describe('state machine', () => {
       if (t % 250 === 0) s.tick()
     }
     const [ring, ...rest] = s.eng.sizes()
-    expect(ring).toBeLessThanOrEqual(8192)
+    expect(ring).toBeLessThanOrEqual(8192 + 1024) // live events + not-yet-compacted slots
     expect(ring).toBeGreaterThan(1500) // ~30 s of 60 Hz moves
     for (const n of rest) expect(n).toBeLessThan(200)
   })

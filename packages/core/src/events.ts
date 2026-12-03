@@ -58,19 +58,27 @@ export type Ev = {
 /** Time-bounded, size-capped event buffer (default: last 30 s, at most 8192 events). */
 export function createRing(spanMs = 30000, cap = 8192) {
   let a: Ev[] = []
+  let head = 0 // index of the oldest live event; compacted in chunks to keep pushes O(1)
+  const compact = () => {
+    if (a.length - head > cap) head = a.length - cap
+    if (head > 1024) {
+      a = a.slice(head)
+      head = 0
+    }
+  }
   return {
     push(e: Ev) {
       a.push(e)
-      if (a.length > cap + 256) a = a.slice(-cap)
+      if (a.length - head > cap) compact()
     },
     prune(now: number) {
-      let i = 0
-      while (i < a.length && a[i]!.t < now - spanMs) i++
-      if (i) a = a.slice(i)
-      if (a.length > cap) a = a.slice(-cap)
+      while (head < a.length && a[head]!.t < now - spanMs) head++
+      compact()
     },
-    all: () => a.slice(),
-    size: () => a.length,
+    all: () => a.slice(head),
+    size: () => a.length - head,
+    /** allocated slots, including not-yet-compacted ones (for memory tests) */
+    slots: () => a.length,
   }
 }
 

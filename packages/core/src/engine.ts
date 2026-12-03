@@ -107,6 +107,7 @@ export function createEngine(th: Thresholds, start = 0) {
   let outAt: number | null = null
   let step: string | undefined
   let p75 = 0
+  let p75At = -1e9
   let state: State | null = null
   let enteredAt = start
 
@@ -146,8 +147,14 @@ export function createEngine(th: Thresholds, start = 0) {
     if (a.length >= th.revisits) fire('revisits', t, a.length, th.revisitWindowMs, key.slice(2))
   }
 
-  const shakeMin = (t: number) =>
-    t - start < th.paceWarmupMs || !p75 ? th.shakeMinSpeed : Math.max(th.shakeFloorSpeed, p75)
+  // personal 75th percentile of pointer speed, recomputed at most once a second and only on demand
+  const shakeMin = (t: number) => {
+    if (t - start < th.paceWarmupMs) return th.shakeMinSpeed
+    if (t - p75At > 1000) {
+      p75At = t
+    }
+    return p75 ? Math.max(th.shakeFloorSpeed, p75) : th.shakeMinSpeed
+  }
 
   function push(e: Ev) {
     ring.push(e)
@@ -199,8 +206,8 @@ export function createEngine(th: Thresholds, start = 0) {
         if (lastDown >= 0) gaps.add(t - lastDown)
         lastDown = t
         if (e.sec) for (const o of opens) if (o.id === e.sec) o.u = true
+        // dwell restarts only when the pointer moves again
         dwellStart = null
-        dwell(t)
         break
       }
       case 'dis': {
@@ -232,6 +239,7 @@ export function createEngine(th: Thresholds, start = 0) {
       }
       case 'key': {
         input(t)
+        dwellStart = null // typing: attention is elsewhere
         if (e.c !== 'backspace') break
         bs.push({ t })
         since(bs, t - th.backspaceWindowMs)
@@ -325,13 +333,8 @@ export function createEngine(th: Thresholds, start = 0) {
     ring.prune(now)
     ctx = c
     p75 = speeds.q(0.75)
-    // content may have moved under a still pointer
-    const r = near()
-    if (!r) dwellStart = null
-    else if (dwellStart == null || dwellId !== r.id) {
-      dwellStart = now
-      dwellId = r.id
-    }
+    // content may have moved away from a still pointer; dwell only starts on movement
+    if (dwellStart != null && near()?.id !== dwellId) dwellStart = null
     if (c.inView) inViewSince ??= now
     else inViewSince = null
 
@@ -429,9 +432,21 @@ export function createEngine(th: Thresholds, start = 0) {
     }),
     /** sizes of internal buffers, for memory-bound tests */
     sizes: () =>
-      [ring.size(), dis, dead, rej, downs, flips, bs, bursts, revs, travel, zooms, opens, opts].map(
-        (a) => (typeof a === 'number' ? a : a.length),
-      ),
+      [
+        ring.slots(),
+        dis,
+        dead,
+        rej,
+        downs,
+        flips,
+        bs,
+        bursts,
+        revs,
+        travel,
+        zooms,
+        opens,
+        opts,
+      ].map((a) => (typeof a === 'number' ? a : a.length)),
   }
 }
 

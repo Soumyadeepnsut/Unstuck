@@ -138,6 +138,16 @@ describe('hesitating', () => {
     expect(s.reading.state).toBeNull()
   })
 
+  it('a pointer resting after a press, or during typing, does not dwell', () => {
+    const s = sim({}, { prim: [pay], inView: true })
+    s.tick()
+    s.ev({ k: 'mv', x: 150, y: 120, pt: 'f' }).ev({ k: 'dn', x: 150, y: 120, pt: 'f' }).wait(3000)
+    expect(signals(s)).not.toContain('dwell_near_primary')
+    s.ev({ k: 'mv', x: 151, y: 121, pt: 'f' })
+    for (let i = 0; i < 12; i++) s.ev({ k: 'key', c: 'char' }).wait(250)
+    expect(signals(s)).not.toContain('dwell_near_primary')
+  })
+
   it('pointer far from the control never dwells', () => {
     const s = sim({}, { prim: [pay], inView: true })
     s.ev({ k: 'mv', x: 500, y: 500, pt: 'f' }).wait(5000)
