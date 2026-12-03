@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "size-limit",
-    "e2e": "npm run test -w e2e"
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "engines": {
     "node": ">=20"
