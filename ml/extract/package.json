@@ -1,0 +1,13 @@
+{
+  "name": "@unstuck/extract",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "extract": "tsx src/extract.ts",
+    "check": "tsx src/check.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

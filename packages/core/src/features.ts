@@ -4,7 +4,8 @@
  * output in both environments for the same events (see the parity test in e2e).
  *
  * `events` must be time-ordered and may include history before `windowStart` (used for personal
- * pace, revisits, time since progress and time on step).
+ * pace, revisits, time since progress and time on step). Live use passes the 30 s ring buffer;
+ * ml/extract passes the same 30 s of history (HISTORY_MS) so training matches serving.
  */
 import type { Ev } from './events'
 
@@ -40,6 +41,9 @@ export type FeatureName = (typeof FEATURES)[number]
 export type PaceIn = { speedMedian: number }
 
 const INPUT = new Set(['mv', 'dn', 'key', 'sc', 'zm'])
+
+/** History given to the extractor before each window end (matches the live ring buffer). */
+export const HISTORY_MS = 30_000
 
 /** Personal pace from the stream up to `until`: median of the last 256 pointer speeds. */
 export function paceFrom(events: Ev[], until: number): PaceIn {
@@ -297,8 +301,10 @@ export function extractFeatures(
   out[i++] = keys ? bs / keys : 0
   out[i++] = focus
   out[i++] = toggles
-  out[i++] = Math.min(60000, windowEnd - (lastProg === -Infinity ? windowStart : lastProg))
-  out[i++] = Math.min(120000, windowEnd - (stepAt === -Infinity ? windowStart : stepAt))
+  // with no progress / step in the history, count from the oldest event available
+  const first = Math.min(events[0]?.t ?? windowStart, windowStart)
+  out[i++] = Math.min(60000, windowEnd - (lastProg === -Infinity ? first : lastProg))
+  out[i++] = Math.min(120000, windowEnd - (stepAt === -Infinity ? first : stepAt))
   out[i++] = Math.min(1, (hiddenMs + gapMs) / span)
   out[i++] = pt === 'f' ? 1 : 0
   out[i] = pt === 'c' ? 1 : 0
