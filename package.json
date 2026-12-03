@@ -1,0 +1,46 @@
+{
+  "name": "unstuck-monorepo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "ml/extract",
+    "e2e"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "size": "size-limit",
+    "e2e": "npm run test -w e2e"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "size-limit": [
+    {
+      "name": "core IIFE (no model)",
+      "path": "packages/core/dist/unstuck.min.js",
+      "limit": "8 KB",
+      "gzip": true
+    }
+  ],
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@size-limit/file": "^14.3.0",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "size-limit": "^14.3.0",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
