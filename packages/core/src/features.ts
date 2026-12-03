@@ -301,7 +301,7 @@ export function extractFeatures(
   out[i++] = Math.min(120000, windowEnd - (stepAt === -Infinity ? windowStart : stepAt))
   out[i++] = Math.min(1, (hiddenMs + gapMs) / span)
   out[i++] = pt === 'f' ? 1 : 0
-  out[i++] = pt === 'c' ? 1 : 0
+  out[i] = pt === 'c' ? 1 : 0
   return out
 }
 
