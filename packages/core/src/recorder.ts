@@ -79,6 +79,14 @@ export function record(root: Element, eng: Engine, th: Thresholds) {
     ctx.prim = prim
     ctx.inView = inView
   }
+  let mraf = 0
+  /** measure in the next animation frame (at most once per frame) */
+  const remeasure = () => {
+    mraf ||= requestAnimationFrame(() => {
+      mraf = 0
+      measure()
+    })
+  }
 
   // ---- dead-press watch ----
   const watches: Watch[] = []
@@ -285,6 +293,7 @@ export function record(root: Element, eng: Engine, th: Thresholds) {
   return {
     ctx,
     measure,
+    remeasure,
     respond: () => respond(),
     stop() {
       off.forEach((f) => f())
@@ -294,6 +303,7 @@ export function record(root: Element, eng: Engine, th: Thresholds) {
       for (const w of watches) clearTimeout(w.tm)
       watches.length = 0
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(mraf)
       pending.forEach((h) => cancelAnimationFrame(h))
       pending.clear()
     },

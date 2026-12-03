@@ -1,5 +1,5 @@
 import { DEFAULTS, type Thresholds } from './config'
-import { apply, clear } from './effects'
+import { effects } from './effects'
 import { createEngine } from './engine'
 import { overlay } from './overlay'
 import { record, type Recorder } from './recorder'
@@ -14,6 +14,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
   const fns = new Set<(r: Reading) => void>()
   if (opts.onChange) fns.add(opts.onChange)
   const eng = createEngine(th, now())
+  const fx = effects(root)
   let rec: Recorder | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let ov: ReturnType<typeof overlay> | undefined
@@ -22,15 +23,17 @@ export function createUnstuck(opts: Options = {}): Unstuck {
   const tick = () => {
     if (!rec) return
     const t0 = now()
-    rec.measure()
+    // layout is read in the next animation frame (where the browser lays out anyway),
+    // never synchronously here, so a tick never forces layout
+    rec.remeasure()
     const { reading, scores } = eng.tick(t0, rec.ctx)
-    apply(reading, root, t0)
-    ov?.update(reading, scores)
+    fx.apply(reading, t0)
     const changed =
       reading.state !== cur.state || reading.reasons[0]?.signal !== cur.reasons[0]?.signal
     cur = reading
-    if (changed) fns.forEach((f) => f(reading))
     if (opts.debug || opts.timing) performance.measure?.('unstuck:tick', { start: t0 })
+    ov?.update(reading, scores, t0, changed)
+    if (changed) fns.forEach((f) => f(reading))
   }
 
   const app = (k: 'step' | 'prog' | 'mark', n?: string, d?: MarkData) => {
@@ -43,7 +46,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
       if (rec) return
       rec = record(root, eng, th)
       timer = setInterval(tick, tickMs)
-      if (opts.debug) ov = overlay(tickMs)
+      if (opts.debug) ov = overlay(tickMs, now())
       tick()
     },
     stop() {
@@ -53,7 +56,7 @@ export function createUnstuck(opts: Options = {}): Unstuck {
       rec = undefined
       ov?.remove()
       ov = undefined
-      clear(root)
+      fx.clear()
     },
     step: (name) => app('step', name),
     progress: (label) => app('prog', label),

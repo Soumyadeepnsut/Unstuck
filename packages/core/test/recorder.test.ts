@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULTS } from '../src/config'
-import { apply } from '../src/effects'
+import { effects } from '../src/effects'
 import { createEngine } from '../src/engine'
 import type { Ev } from '../src/events'
 import { idOf } from '../src/identity'
@@ -199,6 +199,11 @@ describe('validity and sections', () => {
 })
 
 describe('effects', () => {
+  let e: ReturnType<typeof effects>
+  beforeEach(() => {
+    e = effects(document.body)
+  })
+  const fx = () => e
   const reading = (state: 'blocked' | null, target?: string) => ({
     state,
     score: state ? 0.8 : 0,
@@ -210,10 +215,10 @@ describe('effects', () => {
 
   it('sets state attribute and score variable on <html>', () => {
     document.body.innerHTML = ''
-    apply(reading('blocked', 'pay'), document.body, 0)
+    fx().apply(reading('blocked', 'pay'), 0)
     expect(document.documentElement.getAttribute('data-unstuck-state')).toBe('blocked')
     expect(document.documentElement.style.getPropertyValue('--unstuck')).toBe('0.80')
-    apply(reading(null), document.body, 100)
+    fx().apply(reading(null), 100)
     expect(document.documentElement.hasAttribute('data-unstuck-state')).toBe(false)
   })
 
@@ -223,17 +228,58 @@ describe('effects', () => {
       '<p id="b" data-unstuck-show="blocked" data-unstuck-for="pay" hidden></p>' +
       '<p id="c" data-unstuck-show="blocked" data-unstuck-for="pin" hidden></p>' +
       '<p id="d" data-unstuck-show="searching blocked" data-unstuck-linger="1000" hidden></p>'
-    apply(reading('blocked', 'pay'), document.body, 0)
+    fx().apply(reading('blocked', 'pay'), 0)
     expect(['a', 'b', 'c', 'd'].map((id) => $(`#${id}`).hidden)).toEqual([
       false,
       false,
       true,
       false,
     ])
-    apply(reading(null), document.body, 500)
+    fx().apply(reading(null), 500)
     expect(['a', 'b', 'c', 'd'].map((id) => $(`#${id}`).hidden)).toEqual([true, true, true, false])
-    apply(reading(null), document.body, 1200)
+    fx().apply(reading(null), 1200)
     expect($('#d').hidden).toBe(true)
+  })
+})
+
+describe('effects scan skipping', () => {
+  it('hides hints rendered visible on the first apply, then skips the scan while calm', () => {
+    document.body.innerHTML = '<p id="h" data-unstuck-show="blocked"></p>'
+    const e = effects(document.body)
+    const calm = { state: null, score: 0, reasons: [], since: 0, source: 'rules' as const }
+    e.apply(calm, 0)
+    expect($('#h').hidden).toBe(true)
+    const spy = vi.spyOn(document.body, 'querySelectorAll')
+    e.apply(calm, 250)
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+})
+
+describe('debug overlay', () => {
+  it('copies the reading log as JSON', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    document.body.innerHTML = '<button id="pay" data-unstuck-id="pay" disabled>Pay</button>'
+    let copied = ''
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (t: string) => void (copied = t) },
+    })
+    const u = createUnstuck({ debug: true })
+    u.start()
+    pointer($('#pay'))
+    pointer($('#pay'))
+    vi.advanceTimersByTime(250)
+    const btn = [...document.querySelectorAll('[data-unstuck-ignore] button')].find(
+      (b) => b.textContent === 'Copy log',
+    ) as HTMLButtonElement
+    btn.click()
+    await vi.waitFor(() => expect(btn.textContent).toBe('Copied'))
+    const log = JSON.parse(copied)
+    expect(log.kind).toBe('unstuck-debug-log')
+    expect(log.changes.at(-1)).toMatchObject({ state: 'blocked' })
+    expect(log.current.reasons[0].signal).toBe('disabled_press')
+    u.stop()
   })
 })
 
