@@ -85,7 +85,22 @@ cd server
 python3.11 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 ruff check . && pytest
+alembic upgrade head                            # DATABASE_URL, default sqlite:///./unstuck-dev.db
 uvicorn app.main:app --reload --no-access-log   # access log off: never log client IPs
+```
+
+Server environment: `DATABASE_URL` (Neon Postgres in production), `ADMIN_TOKEN` (required for
+`/admin/export`), `CORS_ORIGINS` (comma-separated allowlist), optional `MAX_BODY_BYTES`,
+`RATE_PER_S`, `RATE_BURST`. Never commit `.env` files.
+
+Study site and data pipeline:
+
+```sh
+npm run dev -w @unstuck/lab        # http://localhost:5174, talks to VITE_API_URL (default http://localhost:8000)
+# lab round-trip e2e against local servers:
+LAB_URL=http://localhost:5174 API_URL=http://localhost:8000 ADMIN_TOKEN=... npx playwright test lab.spec.ts -c e2e/playwright.config.ts
+npm run check -w @unstuck/extract -- ../../data/export.jsonl
+npm run extract -w @unstuck/extract -- ../../data/export.jsonl ../../data/features.csv
 ```
 
 ## Conventions

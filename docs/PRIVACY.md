@@ -14,6 +14,7 @@ Unstuck is private by construction: the recorder cannot capture what it does not
 | Forms | validity changes (`invalid`, `aria-invalid`) | input values, autofill contents |
 | Elements | role and state: interactive, disabled, aria-disabled, aria-invalid | inner text, labels, attributes other than these |
 | Page | visibility changes, viewport size, visualViewport scale | URLs with query strings, titles, screenshots |
+| Layout | position and size of controls marked `data-unstuck-primary` | any other layout or content |
 | App events | step names and progress events the app reports via `step()` / `progress()` | — |
 
 Also never captured: clipboard contents, cookies, storage, network activity.
@@ -28,7 +29,7 @@ Subtrees marked `data-unstuck-ignore` are not observed at all.
 | Mode | Leaves the browser |
 |---|---|
 | `live` (default) | Nothing. Readings stay in memory and are used only to adapt the page. |
-| `lab` | Raw events (as above) for a consented study participant, under a random participant id. |
+| `lab` (`unstuck/lab`) | Raw compact events (as above) for a consented study participant, under a random participant id, batched every 5 s. The server rejects any event field outside the compact schema. |
 | `aggregate` | Counter increments `(site, step, state, reason)` only. No session id, no raw events, no timestamps finer than a day. |
 
 Personal pace (running medians of pointer speed and press rate) is kept in memory for the session

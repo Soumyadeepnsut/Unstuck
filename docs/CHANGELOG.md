@@ -23,3 +23,20 @@
 - `e2e`: one bot per state on desktop and mobile emulation, two 3-minute calm bots, tick-budget
   check under 4× CPU throttling, 10-minute memory check.
 - CI runs fast and slow Playwright suites; Pages workflow builds the demo (deploys once enabled).
+
+## Phase 2 — Study site and backend (2026-12-04)
+
+- Phase 1 follow-ups: tick reads layout in an animation frame and skips the hint scan while calm;
+  scrolling and opening sections restart the no-progress timer; debug overlay "Copy log" button;
+  budget test measures without Playwright trace snapshots and reports a fixed-workload control.
+- `unstuck/lab`: separate entry (not in the core bundle) that streams compact events in 5 s
+  batches, gzip where supported, `sendBeacon` on hide, localStorage queue with backoff.
+- `server`: lab and aggregate endpoints, strict compact-event schema, gzip and size limits,
+  per-process rate limits (never keyed by IP), admin JSONL export, server-side counterbalancing,
+  SQLAlchemy models with Alembic migration, `render.yaml` for Render's free plan.
+- `apps/lab`: consent, device check, six counterbalanced tasks with friction/clean versions,
+  "I'm stuck" button, SEQ, skip/timeout, final screen with participant id and deletion.
+- `unstuck/features`: shared feature extractor (25 features) with a browser/Node parity test;
+  the recorder now records primary-control layout (`pr`) and the initial viewport.
+- `ml/extract`: windowed, labelled feature rows (brief §6) and a data-quality report.
+- CI: lab round-trip job (site → API → export → extract).

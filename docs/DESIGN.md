@@ -11,6 +11,10 @@ profiles, session replay. See `docs/ETHICS.md` and `docs/PRIVACY.md`.
 
 ## 2. Architecture
 
+Entry points: `unstuck` (core: recorder, engine, effects, overlay), `unstuck/lab` (study-mode
+uploader, kept out of the core bundle), `unstuck/features` (feature extractor), and the IIFE
+builds `unstuck.min.js` (core) and `unstuck.features.min.js`.
+
 ```
 DOM events ──► Recorder ──► compact events ──► Engine ─────────────► Reading
  (passive,      (recorder.ts)   (events.ts)     (engine.ts)            │
@@ -51,6 +55,8 @@ Events are plain objects `{ t, k, ... }` with `t` in ms (`performance.now()` clo
 | `out` / `in` | fine pointer left / re-entered the window | — |
 | `rs` | viewport resize | `w`, `h` |
 | `zm` | visualViewport scale change (pinch zoom) | `v` (scale) |
+| `pr` | primary-control layout changed (one event per visible primary; no `id` = none visible) | `id`, `x`, `y`, `w`, `h` |
+| `rs` | also emitted once at start with the initial viewport | `w`, `h` |
 | `step` / `prog` | app-reported step / progress | `n` |
 | `mark` | app-reported lab label | `n`, `d` |
 
@@ -156,7 +162,43 @@ Notes:
 
 ## 7. Feature list (`extractFeatures`)
 
-`[TBD: defined in Phase 2]`
+`extractFeatures(events, windowStart, windowEnd, pace?) → Float64Array` in
+`packages/core/src/features.ts` (entry `unstuck/features`). Pure and deterministic; the e2e parity
+test checks that Chromium and Node give bit-identical vectors for the same recorded stream.
+
+History: each window is computed from the events in `[windowEnd − 30 s, windowEnd]`, the same
+history the live 30 s ring buffer holds, so training (ml/extract) matches serving. Windows are
+5 s long every 500 ms.
+
+| # | Feature | Definition (within the window unless noted) |
+|---|---|---|
+| 1 | `speed_mean` | mean pointer-move segment speed, px/ms (fine pointers; segments < 250 ms) |
+| 2 | `speed_p90` | 90th percentile of those speeds |
+| 3 | `speed_rel` | `speed_mean` / personal median speed (last 256 samples in the history; 1 if unknown) |
+| 4 | `straightness` | net displacement / path length of the window's moves (0 if none) |
+| 5 | `flips_per_s` | horizontal direction changes (\|dx\| ≥ 3 px) per second |
+| 6 | `dwell_primary_ms` | longest stay within 60 px of a primary control, started by movement |
+| 7 | `press_rate` | presses per second |
+| 8 | `rage_clusters` | presses completing ≥ 3 presses within 1 s inside 30 px |
+| 9 | `dead_share` | dead presses / presses |
+| 10 | `empty_presses` | presses on non-interactive elements |
+| 11 | `disabled_presses` | presses on disabled controls |
+| 12 | `scroll_reversals` | scroll direction reversals (moves ≥ 2 px) |
+| 13 | `scroll_travel` | total scroll distance, px |
+| 14 | `revisits` | step/section entries in the window that revisit one seen in the history |
+| 15 | `sections_unused` | sections opened in the window with no press inside them |
+| 16 | `zoom_events` | visualViewport scale changes |
+| 17 | `field_rejections` | fields rejected |
+| 18 | `backspace_share` | backspace keys / key events |
+| 19 | `focus_changes` | focus changes |
+| 20 | `option_toggles` | switches between options of the same group |
+| 21 | `since_progress_ms` | at window end, time since `step`/`progress`/scroll/section-open (≤ 60 s) |
+| 22 | `time_on_step_ms` | at window end, time since the step began (≤ 120 s) |
+| 23 | `idle_fraction` | share of the window hidden or inside input gaps ≥ 2 s |
+| 24 | `pointer_fine` | last pointer type seen was mouse/pen |
+| 25 | `pointer_coarse` | last pointer type seen was touch |
+
+Where the history has no `step`/`progress`, features 21–22 count from the oldest event available.
 
 ## 8. Model schemas (`unstuck-gbdt-1`, `unstuck-logreg-1`)
 
